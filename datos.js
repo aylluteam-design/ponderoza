@@ -89,6 +89,10 @@ async function guardar(fn, fecha, callar) {
 const insertar = async (t, fila) => ok(await sb.from(t).insert(fila));
 const cambiar = async (t, cambios, col, v) => ok(await sb.from(t).update(cambios).eq(col, v));
 
+// Nacimiento de las aves: fecha exacta, o estimada a partir de la edad en meses
+const nacio = f => { if (f > hoyLocal()) throw new Error('La fecha de nacimiento no puede ser futura.'); return { fecha_nacimiento: f, nac_aprox: false } };
+const porMeses = m => { const d = new Date(Date.parse(hoyLocal()) - Math.ceil(num(m) * 30.4375) * 864e5); return { fecha_nacimiento: d.toISOString().slice(0, 10), nac_aprox: true } };
+
 const ACCION = {
   gh: () => {
     const l = D.corrales.filter(c => val('c' + c.corral) !== '');
@@ -113,7 +117,8 @@ const ACCION = {
     ...(D.ampliado ? { meta_postura: num(val('p6')), dias_desparasitacion: num(val('p7'), 1), impuesto: num(val('p8')) } : {}) }, 'user_id', await uid())),
   gsa: () => guardar(async () => cambiar('ajustes', { fecha_saldos: val('i_fecha_saldos') || null, ...Object.fromEntries(SALDOS.map(x => [x[0], num(val('i_' + x[0]), -1e12)])) }, 'user_id', await uid())),
   gco: () => guardar(() => insertar('corrales', { numero: num(val('nc'), 1), gallinas: num(val('ng')) })),
-  gav: () => guardar(() => insertar('aves', { fila: Math.max(0, ...D.aves.map(a => a.fila)) + 1, codigo: texto(val('av1'), 'código'), categoria: val('av2'), sexo: val('av3'), raza: val('av4'), descripcion: val('av5'), cantidad: num(val('av6')) })),
+  gav: () => guardar(() => insertar('aves', { fila: Math.max(0, ...D.aves.map(a => a.fila)) + 1, codigo: texto(val('av1'), 'código'), categoria: val('av2'), sexo: val('av3'), raza: val('av4'), descripcion: val('av5'), cantidad: num(val('av6')),
+    ...(val('av7') ? nacio(val('av7')) : val('av8') ? porMeses(val('av8')) : {}) })),
   gpr: () => guardar(() => insertar('productos', { codigo: texto(val('pr_c'), 'código'), producto: texto(val('pr_n'), 'producto'), precio: num(val('pr_p')) })),
   gd: () => guardar(() => insertar('salud', { tipo: 'desparasitacion', fecha: fechaOk(val('sf')) }), val('sf')),
   gb: () => confirm('¿Registrar la baja?') && guardar(async () => ok(await sb.rpc('registrar_baja', { p_fecha: fechaOk(val('bf')), p_corral: +val('bc'), p_cantidad: num(val('bn'), 1), p_nota: val('bm') })), val('bf')),
@@ -298,6 +303,8 @@ function eventos() {
     else if (t.id === 'archivo' && t.files[0]) { try { abrir(XLSX.read(await t.files[0].arrayBuffer())); pintar() } catch (e) { alert('No pude leer el archivo: ' + e.message) } }
     else if (libre && /^l\d+_/.test(t.id)) { leerLibre(); previa = null; pintar() }
     else if (d.ave) guardar(() => cambiar('aves', { cantidad: num(t.value) }, 'fila', +d.ave), null, true);
+    else if (d.nac) guardar(async () => cambiar('aves', t.value ? nacio(t.value) : { fecha_nacimiento: null, nac_aprox: false }, 'fila', +d.nac), null, true);
+    else if (d.meses && t.value !== '') guardar(async () => cambiar('aves', porMeses(t.value), 'fila', +d.meses), null, true);
     else if (d.pr) guardar(() => cambiar('productos', { precio: num(t.value) }, 'codigo', d.pr), null, true);
     else if (d.cor) guardar(() => cambiar('corrales', { gallinas: num(t.value) }, 'numero', +d.cor), null, true);
     else if (d.ped) guardar(() => cambiar('pedidos', { estado: t.value }, 'id', +d.ped), null, true);

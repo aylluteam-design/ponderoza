@@ -17,6 +17,13 @@ const falta='<div class="c al">Para ver esta pantalla falta ejecutar <b>3_amplia
 const mov=()=>[...D.ventas.map(x=>({...x,t:'venta'})),...D.gastos.map(x=>({...x,t:'gasto'}))];
 const tablaMov=l=>tabla(['Fecha','Tipo','Concepto','Categoría','Monto','Pago',''],l.sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(x=>[x.fecha,x.t,e(x.concepto),e(x.categoria),s(x.monto),x.pago+(x.saldado?' (saldado)':''),`${x.pago=='credito'&&!x.saldado?`<button class="s" data-a='["saldar",${+x.id}]'>Saldar</button> `:''}<button class="s" data-a='["anular",${+x.id}]'>Anular</button>`]));
 
+const dias=f=>Math.round((Date.parse(D.hoy)-Date.parse(f))/864e5);
+const edad=f=>{const d=dias(f);if(d<0)return'—';if(d<14)return d+(d==1?' día':' días');if(d<84)return Math.floor(d/7)+' semanas';const m=Math.floor(d/30.4375);return m<24?m+' meses':Math.floor(m/12)+' años'+(m%12?' y '+m%12+' meses':'')};
+const tablaAves=()=>{const hay=!D.aves.length||'fecha_nacimiento' in D.aves[0];
+ const t=tabla(['Código','Categoría','Sexo','Raza','Descripción','Cantidad',...(hay?['Nacimiento','Edad']:[])],D.aves.map(a=>[...['codigo','categoria','sexo','raza','descripcion'].map(c=>e(a[c])),`<input type="number" style="width:80px" data-ave="${+a.fila}" value="${+a.cantidad}">`,
+  ...(hay?[`<input type="date" style="width:150px" max="${D.hoy}" data-nac="${+a.fila}" value="${e(a.fecha_nacimiento)}">`,a.fecha_nacimiento?edad(a.fecha_nacimiento)+(a.nac_aprox?' <small>(aprox.)</small>':''):`<input type="number" style="width:130px" min="0" placeholder="meses" data-meses="${+a.fila}">`]:[])]));
+ return (hay?'<small>Pon la fecha de nacimiento. Si no la recuerdas, escribe en Edad cuántos meses tiene aproximadamente.</small>':'<div class="c al">Para anotar nacimientos falta ejecutar <b>agregar_nacimiento.sql</b> en Supabase (una sola vez).</div>')+t};
+
 const V={
 Inicio(){const a=[];
  if(D.corrales_hoy<D.corrales.length)a.push(`Faltan ${D.corrales.length-D.corrales_hoy} corrales por anotar hoy.`);
@@ -74,8 +81,8 @@ Finanzas(){if(!D.ampliado)return falta;const c=D.config,S=D.saldo,imp=+c.impuest
 Inventario(){const porCat=porGrupo(D.aves,x=>x.categoria,x=>x.cantidad);
  return `<div class="r">${card('Aves',suma(D.aves,a=>a.cantidad))}${porCat.slice(0,4).map(x=>card(e(x[0]),x[1])).join('')}${card('Productos',D.productos.filter(p=>p.producto).length)}</div>
  ${form('Alimento en almacén',campo('Kilos que tienes ahora','kg','number'),'Actualizar','ga',D.kg_almacen==null?'':D.kg_almacen.toFixed(1)+' kg estimados hoy')}
- ${caja('Aves',tabla(['Código','Categoría','Sexo','Raza','Descripción','Cantidad'],D.aves.map(a=>[...['codigo','categoria','sexo','raza','descripcion'].map(c=>e(a[c])),`<input type="number" style="width:80px" data-ave="${+a.fila}" value="${+a.cantidad}">`])))}
- ${form('Agregar ave',campo('Código','av1')+campo('Categoría','av2')+campo('Sexo','av3')+campo('Raza','av4')+campo('Descripción','av5')+campo('Cantidad','av6','number',1),'Agregar','gav')}
+ ${caja('Aves',tablaAves())}
+ ${form('Agregar ave',campo('Código','av1')+campo('Categoría','av2')+campo('Sexo','av3')+campo('Raza','av4')+campo('Descripción','av5')+campo('Cantidad','av6','number',1)+campo('Fecha de nacimiento','av7','date')+campo('o edad aproximada (meses)','av8','number'),'Agregar','gav','Una fila por camada (mismo día de nacimiento).')}
  ${caja('Productos',tabla(['Código','Producto','Precio (S/)'],D.productos.filter(p=>p.producto).map(p=>[e(p.codigo),e(p.producto),`<input type="number" style="width:90px" data-pr="${e(p.codigo)}" value="${e(p.precio)}">`])))}
  ${form('Agregar producto',campo('Código','pr_c')+campo('Producto','pr_n')+campo('Precio (S/)','pr_p','number'),'Agregar','gpr')}`},
 Salud(){const bajas=D.salud.filter(x=>x.tipo=='baja');
