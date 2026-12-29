@@ -50,15 +50,20 @@ async function cargar() {
     const corte = c.fecha_saldos || '0000-00-00', nuevos = activos.filter(m => m.fecha > corte);
     const sum = f => activos.filter(f).reduce((t, m) => t + +m.monto, 0);
     const pagado = tipo => sum(m => m.tipo === tipo && (m.pago === 'contado' ? m.fecha > corte : m.saldado && m.saldado > corte));
+    // lo cobrado o pagado despues del corte sobre deudas anteriores ya estaba dentro del saldo inicial
+    const cobradoInicial = tipo => sum(m => m.tipo === tipo && m.pago === 'credito' && m.fecha <= corte && m.saldado && m.saldado > corte);
     saldo = {
       caja: +c.ini_caja + pagado('venta') - pagado('gasto'),
-      cxc: +c.ini_cxc + pendiente(nuevos.filter(m => m.tipo === 'venta')),
-      cxp: +c.ini_cxp + pendiente(nuevos.filter(m => m.tipo === 'gasto')),
+      cxc: +c.ini_cxc - cobradoInicial('venta') + pendiente(nuevos.filter(m => m.tipo === 'venta')),
+      cxp: +c.ini_cxp - cobradoInicial('gasto') + pendiente(nuevos.filter(m => m.tipo === 'gasto')),
       resultados: +c.ini_resultados + nuevos.reduce((t, m) => t + (m.tipo === 'venta' ? 1 : -1) * m.monto, 0)
     };
   }
   const ant = new Date(Date.parse(mes + '-01') - 864e5).toISOString().slice(0, 7);
+  let incubaciones = null, ingresos = null; // nulos hasta ejecutar actualizacion.sql
+  try { [incubaciones, ingresos] = await Promise.all([todo('incubaciones', ['enviado', 'id']), todo('ingresos', ['fecha', 'id'])]) } catch { incubaciones = ingresos = null }
   D = {
+    incubaciones, ingresos,
     hoy, mes, mes_ant: ant, config: c, gallinas: n, corrales, prod, meses, saldo, ampliado, pedidos, historico,
     mejor: corrales.filter(x => x.postura != null).sort((a, b) => b.postura - a.postura)[0],
     dias: Object.entries(dias).sort(), huevos_mes: huevos(delMes), postura_mes: postura(delMes),
@@ -116,6 +121,8 @@ const ACCION = {
     precio_kg_huevo: num(val('p4'), 0.0001), huevos_por_kg: num(val('p5'), 0.0001),
     ...(D.ampliado ? { meta_postura: num(val('p6')), dias_desparasitacion: num(val('p7'), 1), impuesto: num(val('p8')) } : {}) }, 'user_id', await uid())),
   gsa: () => guardar(async () => cambiar('ajustes', { fecha_saldos: val('i_fecha_saldos') || null, ...Object.fromEntries(SALDOS.map(x => [x[0], num(val('i_' + x[0]), -1e12)])) }, 'user_id', await uid())),
+  gti: () => guardar(() => insertar('incubaciones', { enviado: fechaOk(val('ti_f')), huevos: num(val('ti_h'), 1), incubador: val('ti_i'), costo: val('ti_c') === '' ? null : num(val('ti_c')) })),
+  gia: () => guardar(() => insertar('ingresos', { fecha: fechaOk(val('ia_f')), raza: texto(val('ia_r'), 'raza'), cantidad: num(val('ia_n'), 1), origen: val('ia_o') })),
   gco: () => guardar(() => insertar('corrales', { numero: num(val('nc'), 1), gallinas: num(val('ng')) })),
   gav: () => guardar(() => insertar('aves', { fila: Math.max(0, ...D.aves.map(a => a.fila)) + 1, codigo: texto(val('av1'), 'código'), categoria: val('av2'), sexo: val('av3'), raza: val('av4'), descripcion: val('av5'), cantidad: num(val('av6')),
     ...(val('av7') ? nacio(val('av7')) : val('av8') ? porMeses(val('av8')) : {}) })),
@@ -158,10 +165,12 @@ function aFecha(v) {
 }
 function revisar(wb) {
   const errores = [], filas = {}, res = [];
+  // Con cuentas: dos filas iguales del mismo archivo son dos operaciones
+  const contar = l => l.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
   const claves = {
     Produccion: new Set(D.prod.map(p => p.fecha + '|' + p.corral)),
-    Movimientos: new Set([...D.ventas, ...D.gastos].map(m => [m.fecha, m.tipo, m.concepto, +m.monto].join('|'))),
-    Pedidos: new Set(D.pedidos.map(p => [p.fecha || '', p.cliente, p.codigo || '', +p.cantidad].join('|'))),
+    Movimientos: contar([...D.ventas, ...D.gastos].map(m => [m.fecha, m.tipo, m.concepto, +m.monto].join('|'))),
+    Pedidos: contar(D.pedidos.map(p => [p.fecha || '', p.cliente, p.codigo || '', +p.cantidad].join('|'))),
     Historico: new Set(D.historico.map(h => h.mes))
   };
   for (const h of Object.keys(HOJAS)) {
@@ -194,7 +203,9 @@ function revisar(wb) {
           f = { mes: m, huevos: op('huevos'), ventas: op('ventas'), gallinas: op('gallinas') }; k = m;
         }
         // No se repite ni se pisa lo que ya esta guardado
-        if (claves[h].has(k)) omitidas++; else { claves[h].add(k); filas[h].push(f) }
+        const ya = claves[h];
+        if (ya instanceof Map) { if (ya.get(k) > 0) { ya.set(k, ya.get(k) - 1); omitidas++ } else filas[h].push(f) }
+        else if (ya.has(k)) omitidas++; else { ya.add(k); filas[h].push(f) }
       } catch (e) { errores.push(`${h}, fila ${i + 2}: ${e.message}`) }
     });
     res.push([h, filas[h].length, omitidas]);
@@ -216,7 +227,7 @@ async function importar() {
 }
 function respaldo() {
   const wb = XLSX.utils.book_new(), limpio = l => l.map(({ user_id, ...x }) => x);
-  const t = { Produccion: D.prod, Movimientos: [...D.ventas, ...D.gastos], Pedidos: D.pedidos, Historico: D.historico, Aves: D.aves, Productos: D.productos, Salud: D.salud };
+  const t = { Produccion: D.prod, Movimientos: [...D.ventas, ...D.gastos], Pedidos: D.pedidos, Historico: D.historico, Aves: D.aves, Productos: D.productos, Salud: D.salud, Incubaciones: D.incubaciones || [], Ingresos: D.ingresos || [] };
   for (const [h, l] of Object.entries(t)) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(limpio(l)), h);
   XLSX.writeFile(wb, `Ponderoza_datos_${D.hoy}.xlsx`);
 }
@@ -299,19 +310,27 @@ function eventos() {
   $('#v').oninput = () => sucio = true;
   $('#v').onchange = async ev => {
     const t = ev.target, d = t.dataset;
-    if (t.id === 'dia') { dia = t.value; pintar() }
+    if (d.reg) { const k = d.reg; reg[k] = k === 'd' || k === 'h' ? +t.value : t.value; reg.p = null;
+      if (k === 'a') { reg.d = 1; reg.h = null } else if (k === 'd' && reg.h && reg.h < reg.d) reg.h = reg.d;
+      else if (k === 'h' && reg.d > reg.h) reg.d = reg.h;
+      else if (k === 'd' && !reg.h) { const a = reg.a || D.mes.slice(0, 4), m = a === D.mes.slice(0, 4) ? +D.mes.slice(5) : 12; if (reg.d > m) reg.h = reg.d }
+      $('#reg').innerHTML = registro() }
+    else if (t.id === 'dia') { dia = t.value; pintar() }
     else if (t.id === 'archivo' && t.files[0]) { try { abrir(XLSX.read(await t.files[0].arrayBuffer())); pintar() } catch (e) { alert('No pude leer el archivo: ' + e.message) } }
     else if (libre && /^l\d+_/.test(t.id)) { leerLibre(); previa = null; pintar() }
     else if (d.ave) guardar(() => cambiar('aves', { cantidad: num(t.value) }, 'fila', +d.ave), null, true);
     else if (d.nac) guardar(async () => cambiar('aves', t.value ? nacio(t.value) : { fecha_nacimiento: null, nac_aprox: false }, 'fila', +d.nac), null, true);
     else if (d.meses && t.value !== '') guardar(async () => cambiar('aves', porMeses(t.value), 'fila', +d.meses), null, true);
     else if (d.pr) guardar(() => cambiar('productos', { precio: num(t.value) }, 'codigo', d.pr), null, true);
+    else if (d.inc || d.ing) guardar(() => cambiar(d.inc ? 'incubaciones' : 'ingresos', { [d.campo]: t.value === '' ? null : num(t.value) }, 'id', +(d.inc || d.ing)), null, true);
     else if (d.cor) guardar(() => cambiar('corrales', { gallinas: num(t.value) }, 'numero', +d.cor), null, true);
     else if (d.ped) guardar(() => cambiar('pedidos', { estado: t.value }, 'id', +d.ped), null, true);
   };
   $('#v').onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.a) {
+    if (b.dataset.et) { etapa = b.dataset.et; pintar() }
+    else if (b.dataset.pg) { reg.p = +b.dataset.pg; $('#reg').innerHTML = registro() }
+    else if (b.dataset.a) {
       const [a, id] = JSON.parse(b.dataset.a);
       if (confirm((a === 'anular' ? '¿Anular este ' : '¿Marcar como saldado este ') + 'movimiento?'))
         guardar(() => cambiar('movimientos', a === 'anular' ? { anulado: true } : { saldado: hoyLocal() }, 'id', id));

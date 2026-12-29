@@ -2,8 +2,8 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Ponderoza</title>
 <style>
-:root{--v:#3f5f3a;--n:#c47a2c;--f:#f5f6f2;--g:#6b7268}
-*{box-sizing:border-box}body{margin:0;background:var(--f);color:#1f261d;font:15px system-ui,Segoe UI,Arial,sans-serif;padding-bottom:80px}
+:root{--v:#23784a;--n:#e8771e;--f:#fff7e8;--g:#6a5f52}
+*{box-sizing:border-box}body{margin:0;background:var(--f);color:#2b2118;font:15px system-ui,Segoe UI,Arial,sans-serif;padding-bottom:80px}
 main{max-width:980px;margin:auto;padding:16px}h1{margin:4px 0 14px;font-size:22px;color:var(--v)}h2{font-size:16px;margin:0 0 10px}
 .r{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .c{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px #0001;margin-bottom:12px;overflow-x:auto}.r .c{margin:0}
@@ -18,16 +18,32 @@ nav button{background:none;color:var(--g);flex:1;max-width:160px;padding:16px 4p
 nav{overflow-x:auto;justify-content:flex-start}nav button{flex:none;padding:14px 12px}@media(min-width:900px){nav{justify-content:center}}
 h3{font-size:14px;margin:14px 0 6px}.acc{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;flex-wrap:wrap}td.n,th.n{text-align:right}tr.t td{font-weight:700}
 input[type=checkbox]{width:auto}@media print{nav,.acc,button,.form,#salir{display:none}body{background:#fff;padding:0}.c{box-shadow:none;border:1px solid #ddd;overflow:visible;break-inside:avoid-page}table{font-size:11px}}
-</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f3a">
+
+.hero{display:flex;align-items:flex-end;background:linear-gradient(160deg,#9fdcf2,#fdeec2);border-radius:20px;overflow:hidden;margin-bottom:12px;min-height:128px}
+.hero .top{flex:1;flex-direction:column;align-items:flex-start;align-self:center;padding:14px 0 14px 18px}.hero h1{margin:0;font-size:27px;color:#1d5c39}.hero input{width:auto;background:#fff}
+.hero svg{width:62%;max-width:440px;display:block}@media(max-width:520px){.hero{flex-direction:column;align-items:stretch}.hero svg{width:100%}.hero .top{align-self:auto;flex-direction:row;padding:12px}}
+.c{border:1px solid #f4e4c8}h2{color:#1d5c39}
+.r .c{border-top:5px solid var(--a,#23784a)}.r .c:nth-child(6n+2){--a:#f2a71b}.r .c:nth-child(6n+3){--a:#e8771e}.r .c:nth-child(6n+4){--a:#d9533f}.r .c:nth-child(6n+5){--a:#2f8fbf}.r .c:nth-child(6n){--a:#8a62b3}
+.r .c b{color:#2b2118}th{background:#fdf0d5}tr:hover td{background:#fffaf0}
+.bar i{background:linear-gradient(#ffc845,#e8771e)}
+nav button::before{content:attr(data-i);display:block;font-size:21px;line-height:1.3}nav button{padding:8px 12px!important}nav button.on{background:#fdf0d5;border-radius:14px}body{padding-bottom:96px}
+.par{display:flex;gap:10px;align-items:flex-end;height:130px}.par>div{flex:1;display:flex;gap:3px;align-items:flex-end;height:100%;max-width:80px}.par i{flex:1;border-radius:4px 4px 0 0;min-height:1px}.ve{background:#23784a}.ga{background:#e8771e}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px}
+.al{background:#fff3df}@media print{.hero svg{display:none}}
+.hero.foto{min-height:250px;align-items:flex-end;background-size:cover;background-position:center}.hero.foto svg{display:none}
+.hero.foto .top{align-self:flex-end;flex-direction:row;justify-content:space-between;align-items:center;padding:40px 16px 12px;background:linear-gradient(transparent,#000a)}.hero.foto h1{color:#fff;text-shadow:0 1px 6px #000a}
+@media(max-width:520px){.hero.foto{min-height:200px;justify-content:flex-end}}@media print{.hero.foto{min-height:0;background-image:none!important}.hero.foto .top{background:none}.hero.foto h1{color:#000;text-shadow:none}}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#23784a">
 </head><body>
-<main><div class="top"><h1>La Ponderoza</h1><input type="month" id="mes"></div><div id="v"></div></main>
+<main><header class="hero"><div class="top"><h1>La Ponderoza</h1><input type="month" id="mes"></div><span id="arte" style="display:contents"></span></header><div id="v"></div></main>
 <nav id="nav"></nav>
 <form id="login" class="c" hidden style="max-width:340px;margin:0 auto"><h2>Ingresar</h2><p><label>Correo</label><input id="correo" type="email" autocomplete="username" required></p><p><label>Contraseña</label><input id="clave" type="password" autocomplete="current-password" minlength="8" required></p><button name="entrar">Entrar</button> <p id="aviso"></p></form>
+<style>.ets{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}.et{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff;color:#2b2118;border:3px solid #f4e4c8;border-radius:16px;padding:8px}.et.on{border-color:#1d5c39}.et img{width:100%;height:80px;object-fit:cover;border-radius:10px}.et b{font-size:22px}.et em{font-style:normal;font-size:12px;border-radius:8px;padding:2px 8px}.et .ok{background:#dcefe2}.et .rv{background:#ffdfc2}.et .nd{background:#ece7df}.gr{width:100%;max-height:260px;object-fit:cover;border-radius:12px}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="vistas.js?v=3"></script>
-<script src="datos.js?v=3"></script>
+<script src="arte.js?v=4"></script>
+<script src="vistas.js?v=21"></script>
+<script src="datos.js?v=5"></script>
 <script>
-iniciar();setInterval(()=>{if(D&&!sucio&&!['INPUT','SELECT'].includes(document.activeElement.tagName))cargar()},60000);
+document.getElementById('arte').outerHTML=escena();iniciar();setInterval(()=>{if(D&&!sucio&&!['INPUT','SELECT'].includes(document.activeElement.tagName))cargar()},60000);
 </script></body></html>
