@@ -104,7 +104,7 @@ Datos(){if(!D.ampliado)return falta;
 const SALDOS=[['ini_caja','Efectivo'],['ini_cxc','Cuentas por cobrar'],['ini_inventario','Inventario (valor)'],['ini_inversion','Inversión en valores'],['ini_muebles','Muebles y equipos'],['ini_depreciacion','Depreciación acumulada'],['ini_diferidos','Gastos diferidos'],['ini_cxp','Cuentas por pagar'],['ini_prestamo','Préstamo bancario'],['ini_ingresos_dif','Ingresos diferidos'],['ini_capital','Capital'],['ini_resultados','Resultados acumulados']];
 
 // Una foto por hoja: se agrega aqui cuando este el archivo en la carpeta fotos
-const F=n=>`fotos/${n}.jpg?v=16`;
+const F=n=>`fotos/${n}.jpg?v=17`;
 // Registro por corral con filtro: nunca más de 12 filas
 let reg={a:null,d:1,h:null,c:'',p:null};
 const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
@@ -155,7 +155,7 @@ function rendimiento(){
  +caja('Tandas',tabla(['Enviado','Huevos','Incubador','Costo','Nacidos','Bajas en crianza'],D.incubaciones.slice().reverse().map(x=>[x.enviado,x.huevos,e(x.incubador),x.costo==null?'—':s(x.costo),num('inc','nacidos',x,x.huevos),num('inc','bajas',x,x.nacidos??0)])))
  +form('Ingreso de aves',campo('Fecha de ingreso','ia_f','date',D.hoy)+campo('Raza','ia_r')+campo('Cantidad','ia_n','number')+campo('Criadero de origen','ia_o'),'Guardar','gia','Las sanas se anotan al terminar la cuarentena.')
  +caja('Ingresos',tabla(['Fecha','Raza','Cantidad','Origen','Pasan sanas'],D.ingresos.slice().reverse().map(x=>[x.fecha,e(x.raza),x.cantidad,e(x.origen),num('ing','sanas',x,x.cantidad)])))}`}
-const FOTOS={Rendimiento:'',Inicio:F('inicio'),'Producción':F('produccion'),Caja:F('caja'),Gastos:F('gastos'),Ventas:F('ventas'),Finanzas:F('finanzas'),Proyecciones:F('proyecciones'),Inventario:F('inventario'),Salud:F('salud'),'Configuración':'',Datos:F('datos')};
+const FOTOS={Rendimiento:F('rendimiento'),Inicio:F('inicio'),'Producción':F('produccion'),Caja:F('caja'),Gastos:F('gastos'),Ventas:F('ventas'),Finanzas:F('finanzas'),Proyecciones:F('proyecciones'),Inventario:F('inventario'),Salud:F('salud'),'Configuración':F('configuracion'),Datos:F('datos')};
 function portada(){const h=document.querySelector('.hero');let f=tab in FOTOS?FOTOS[tab]:FOTOS.Inicio;if(tab=='Proyecciones'&&matchMedia('(max-width:520px)').matches)f=F('proyecciones_cel');h.classList.toggle('foto',!!f);h.style.backgroundImage=f?`url(${f})`:''}
 function pintar(){sucio=false;portada();const rep=['Datos','Configuración'].includes(tab)||(!D.ampliado&&['Ventas','Finanzas','Proyecciones'].includes(tab))?'':'<div class="acc"><button class="s" id="xls">Descargar reporte (Excel)</button><button class="s" id="pdf">Imprimir / PDF</button></div>';
  $('#v').innerHTML=rep+V[tab]();$('#nav').innerHTML=TABS.map((t,i)=>`<button data-i="${ICONOS[i]}" class="${t==tab?'on':''}">${t}</button>`).join('')}
