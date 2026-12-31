@@ -21,17 +21,6 @@ const tablaMov=l=>tabla(['Fecha','Tipo','Concepto','Categoría','Monto','Pago','
 
 const dias=f=>Math.round((Date.parse(D.hoy)-Date.parse(f))/864e5);
 const edad=f=>{const d=dias(f);if(d<0)return'—';if(d<14)return d+(d==1?' día':' días');if(d<84)return Math.floor(d/7)+' semanas';const m=Math.floor(d/30.4375);return m<24?m+' meses':Math.floor(m/12)+' años'+(m%12?' y '+m%12+' meses':'')};
-const filtroAves={categoria:'',raza:'',sexo:'',ceros:false};
-const ORDEN_CAT=['POLLITO','POLLO','AVE JOVEN','AVE ADULTA'];
-const tablaAves=()=>{const hay=!D.aves.length||'fecha_nacimiento' in D.aves[0];
- const lista=D.aves.filter(a=>['categoria','raza','sexo'].every(c=>!filtroAves[c]||a[c]===filtroAves[c])&&(filtroAves.ceros||a.cantidad>0))
-  .sort((a,b)=>ORDEN_CAT.indexOf(a.categoria)-ORDEN_CAT.indexOf(b.categoria)||String(a.raza).localeCompare(String(b.raza))||String(a.sexo).localeCompare(String(b.sexo)));
- const elegir=(c,t)=>`<div><label>${t}</label><select data-fa="${c}"><option value="">Todas</option>${[...new Set(D.aves.map(a=>a[c]).filter(Boolean))].sort().map(x=>`<option value="${e(x)}"${x===filtroAves[c]?' selected':''}>${e(x)}</option>`).join('')}</select></div>`;
- const filtros=`<div class="r">${elegir('categoria','Categoría')}${elegir('raza','Raza')}${elegir('sexo','Sexo')}</div><p><label><input type="checkbox" data-fa="ceros"${filtroAves.ceros?' checked':''}> Mostrar también los que están en 0</label><br><strong>${suma(lista,a=>a.cantidad)} aves</strong> en ${lista.length} filas</p>`;
- const t=tabla(['Código','Categoría','Sexo','Raza','Descripción','Cantidad',...(hay?['Nacimiento','Edad']:[])],lista.map(a=>[...['codigo','categoria','sexo','raza','descripcion'].map(c=>e(a[c])),`<input type="number" style="width:80px" data-ave="${+a.fila}" value="${+a.cantidad}">`,
-  ...(hay?[`<input type="date" style="width:150px" max="${D.hoy}" data-nac="${+a.fila}" value="${e(a.fecha_nacimiento)}">`,a.fecha_nacimiento?edad(a.fecha_nacimiento)+(a.nac_aprox?' <small>(aprox.)</small>':''):`<input type="number" style="width:130px" min="0" placeholder="meses" data-meses="${+a.fila}">`]:[])]));
- return (hay?'<small>Pon la fecha de nacimiento. Si no la recuerdas, escribe en Edad cuántos meses tiene aproximadamente.</small>':'<div class="c al">Para anotar nacimientos falta ejecutar <b>agregar_nacimiento.sql</b> en Supabase (una sola vez).</div>')+filtros+t};
-
 const V={
 Inicio(){const a=[];
  if(D.corrales_hoy<D.corrales.length)a.push(`Faltan ${D.corrales.length-D.corrales_hoy} corrales por anotar hoy.`);
@@ -84,13 +73,7 @@ Proyecciones(){if(!D.ampliado)return falta;const c=D.config,F=estados(),S=D.sald
  ${F.balance}
  ${form('Cálculo de ganancia mensual (simulador)',campo('Gallinas','f_g','number',g.g)+campo('Postura (0 a 1)','f_r','number',+g.r.toFixed(3))+campo('Consumo (g por gallina al día)','f_c','number',g.c)+campo('Alimento (S/ por kg)','f_a','number',+g.a.toFixed(3))+campo('Huevo (S/ por kg)','f_h','number',g.h)+campo('Huevos por kg','f_u','number',g.u),'Calcular','gsim','No guarda nada.')}
  ${caja('Resultado del simulador',tabla(['Concepto','Al mes'],[['Huevos',huevos.toFixed(0)],['Kilos de huevo',(huevos/g.u).toFixed(1)],['Cartones de 30',(huevos/30).toFixed(1)],['Costo de alimento',s(alim)],['Venta bruta',s(venta)],['<b>Ganancia</b>',s(venta-alim)]]))}`},
-Inventario(){const porCat=porGrupo(D.aves,x=>x.categoria,x=>x.cantidad);
- return `<div class="r">${card('Aves',suma(D.aves,a=>a.cantidad))}${porCat.slice(0,4).map(x=>card(e(x[0]),x[1])).join('')}${card('Productos',D.productos.filter(p=>p.producto).length)}</div>
- ${form('Alimento en almacén',campo('Kilos que tienes ahora','kg','number'),'Actualizar','ga',D.kg_almacen==null?'':D.kg_almacen.toFixed(1)+' kg estimados hoy')}
- ${caja('Aves',tablaAves())}
- ${form('Agregar ave',campo('Código','av1')+campo('Categoría','av2')+campo('Sexo','av3')+campo('Raza','av4')+campo('Descripción','av5')+campo('Cantidad','av6','number',1)+campo('Fecha de nacimiento','av7','date')+campo('o edad aproximada (meses)','av8','number'),'Agregar','gav','Una fila por camada (mismo día de nacimiento).')}
- ${caja('Productos',tabla(['Código','Producto','Precio (S/)'],D.productos.filter(p=>p.producto).map(p=>[e(p.codigo),e(p.producto),`<input type="number" style="width:90px" data-pr="${e(p.codigo)}" value="${e(p.precio)}">`])))}
- ${form('Agregar producto',campo('Código','pr_c')+campo('Producto','pr_n')+campo('Precio (S/)','pr_p','number'),'Agregar','gpr')}`},
+Inventario(){return''}, // se define en inventario.js
 Salud(){const bajas=D.salud.filter(x=>x.tipo=='baja');
  return `<div class="r">${card('Próxima desparasitación',D.desparasitar||'sin registro','cada '+(D.config.dias_desparasitacion??45)+' días')}${card('Bajas del mes',suma(bajas.filter(x=>x.fecha.startsWith(D.mes)),x=>x.cantidad))}${card('Bajas totales',suma(bajas,x=>x.cantidad))}</div>
  ${form('Desparasitación',campo('Fecha','sf','date',D.hoy),'Registrar desparasitación','gd')}
