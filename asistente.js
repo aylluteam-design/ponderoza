@@ -133,7 +133,7 @@ function corregir(t, cambios) {
 function clasificar(original) {
   const cambios = [], t = corregir(limpiar(original), cambios);
   const informe = /reporte|resumen|informe|como (vamos|va|estamos)|suger|recomiend|consej/.test(t);
-  const partes = t.split(/:\s+|\s+y\s+(?=\d+\s+(?:pollit|pollo|polla|gallin|gallo|aves?\b))|[.;!?]+(?!\d)|,(?!\d)|\s+(?=(?:y\s+)?(?:vendi|compre|compramos|pague|gaste|mande|envie|lleve|puse a incubar|murio|murieron|trajeron|traje|nacieron|llegaron)\b)|\s+y\s+(?=(?:del |en el |el )?corral)|\b(?:tambien|luego|ademas)\b/)
+  const partes = t.split(/:\s+|\s+y\s+(?=\d+\s+(?:pollit|pollo|polla|gallin|gallo|aves?\b|rodh?e|sussex|marans|leghorn|brahma|wyandotte|plymouth|new|ameraucana|araucana|careoco|collonco|jersey|hibrido|criollo))|[.;!?]+(?!\d)|,(?!\d)|\s+(?=(?:y\s+)?(?:vendi|compre|compramos|pague|gaste|mande|envie|lleve|puse a incubar|murio|murieron|trajeron|traje|nacieron|llegaron)\b)|\s+y\s+(?=(?:del |en el |el )?corral)|\b(?:tambien|luego|ademas)\b/)
     .map(x => x && x.replace(/^\s*y\s+/, '').replace(/\s+y\s*$/, '').trim()).filter(x => x && x !== 'y');
   const items = [], sin = [];
   for (const c of partes) {
