@@ -57,7 +57,7 @@ const conceptoDe = (t, usado) => t.replace(usado || '', ' ')
 
 // Razas como se suelen decir o dictar -> como estan escritas en el inventario
 const RAZAS = [[/rh?ode|road island/, 'RODHE ISLAND'], [/sus+ex/, 'SUSSEX'], [/maran[stz]*/, 'MARANS'], [/leg+h?or/, 'LEGORHT'], [/brah?ama|brahma/, 'BRAHAMA'],
-  [/w[iy]a?n[od]+ot+e/, 'WYNODOTTE'], [/ply?mou?[th]+/, 'PLYMOUHT ROCK'], [/new ?ha[mn]/, 'NEW HANSPIRE'], [/ameru?a?can/, 'AMERUCANO'], [/a[ur]+acan/, 'ARAUCANA'],
+  [/w[iy]a?n[od]+ot+e/, 'WYNODOTTE'], [/ply?mou?[th]+/, 'PLYMOUHT ROCK'], [/new ?ha[mn]/, 'NEW HANSPIRE'], [/amer[au]*can/, 'AMERUCANO'], [/arauc|aurac|aracu/, 'ARAUCANA'],
   [/careoco/, 'CAREOCO'], [/collonco/, 'COLLONCO'], [/jersey/, 'JERSEY GIGANTE'], [/hibrid/, 'HIBRIDO'], [/crioll/, 'CRIOLLO']];
 const ANIMAL = /\b(pollitos?|pollit[ao]s|pollos?|pollas?|gallinas?|gallos?|aves?)\b/;
 const categoriaAve = a => !a ? '' : /pollit/.test(a) ? 'POLLITO' : /poll/.test(a) ? 'POLLO' : 'AVE ADULTA';
@@ -87,8 +87,51 @@ function vaciar(c) {
   return { clase: 'vaciar', categoria: todas ? 'TODAS LAS AVES' : cat, filas: filas.map(a => ({ fila: a.fila, cantidad: a.cantidad, nombre: `${a.categoria} ${a.raza} ${a.descripcion || ''}`.trim() })) };
 }
 
+// ---------- Palabras mal dichas o mal dictadas ----------
+// [como se escribe, otras formas de oirlo]
+const VOCABULARIO = [['rode island', 'rod island|rod ailan|rode ailan|roda islan|rodailan|rodeisland|rodislan|road ailan'], ['sussex', 'susex|susec|sasex|susse|susek'],
+  ['marans', 'maran|marantz|marance|maranz'], ['leghorn', 'legor|legon|lejorn|legjorn|leghor'], ['brahma', 'brama|brahama'], ['wyandotte', 'wayandot|guayandot|guiandot|wiandot|wynodotte'],
+  ['plymouth rock', 'plimut rok|plimot rok|plimur rok|pleimut rok|plimouth rok'], ['plymouth', 'plimut|plimot|plimur'], ['new hampshire', 'niu jamshir|niu hamshir|new hanspire|nuhanshir'],
+  ['ameraucana', 'amerucana|amerucano|americauna'], ['araucana', 'aracuana|arocana|auracana|aurocana'], ['careoco', 'careoko|carioco'], ['collonco', 'coyonco|collongo'],
+  ['jersey', 'yersey|llersi|yersi|jersi'], ['hibrido', 'ibrido|hibrida'], ['criollo', 'crioyo|criolla'], ['olive', 'oliver|olivere|oliber|olivel'],
+  ['pollos', 'pollo'], ['pollitos', 'pollito'], ['gallinas', 'gallina'], ['gallos', 'gallo'], ['huevos', 'huevo'], ['corral', ''], ['vendi', ''], ['compre', ''], ['incubar', ''], ['alimento', ''], ['inventario', '']];
+// palabras correctas que se parecen a otras y no se deben tocar
+const RESPETAR = new Set('nuevo nuevos nueva nuevas nueve compra venta vende vendo gasto gasta pollas polla corro cargo caldo manos marzo olivo'.split(' '));
+const sonido = p => p.replace(/ph/g, 'f').replace(/(^|[^c])h/g, '$1').replace(/qu/g, 'k').replace(/c(?=[ei])/g, 's').replace(/c(?!h)/g, 'k').replace(/z/g, 's').replace(/x/g, 'ks')
+  .replace(/v/g, 'b').replace(/ll/g, 'y').replace(/w/g, 'gu').replace(/y/g, 'i').replace(/(.)\1+/g, '$1');
+function distancia(a, b) {
+  let f = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const g = [i]; for (let j = 1; j <= b.length; j++) g[j] = Math.min(g[j - 1] + 1, f[j] + 1, f[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); f = g }
+  return f[b.length];
+}
+const FORMAS = VOCABULARIO.flatMap(([bien, otras]) => [bien, ...otras.split('|').filter(Boolean)].map(f => ({ bien, f, k: sonido(f), n: f.split(' ').length })));
+function parecido(frase, n) {
+  const k = sonido(frase); let mejor = null, d = 9;
+  for (const x of FORMAS) {
+    if (x.n !== n) continue;
+    const tope = x.k.length <= 4 ? 0 : x.k.length <= 7 ? 1 : 2, v = distancia(k, x.k);
+    if (v <= tope && v < d) { mejor = x; d = v }
+  }
+  return mejor;
+}
+// Corrige el texto ya limpio y apunta que cambio, para que la persona lo revise
+function corregir(t, cambios) {
+  const p = t.split(/([a-z]+)/); // las palabras quedan en las posiciones impares
+  for (let i = 1; i < p.length; i += 2) {
+    const dos = p[i + 1] === ' ' && p[i + 2] ? p[i] + ' ' + p[i + 2] : '';
+    let x = dos && parecido(dos, 2), largo = dos;
+    if (!x) { largo = p[i]; x = p[i].length > 3 && !RESPETAR.has(p[i]) && parecido(p[i], 1) }
+    if (!x || FORMAS.some(y => y.f === largo && y.f === y.bien)) continue;
+    // singular y plural correctos se dejan como estan
+    if (largo + 's' === x.bien || ['pollo', 'pollito', 'gallina', 'gallo', 'huevo', 'criolla', 'hibrida'].includes(largo)) continue;
+    cambios.push([largo, x.bien]);
+    p[i] = x.bien; if (largo.includes(' ')) { p[i + 1] = ''; p[i + 2] = '' }
+  }
+  return p.join('');
+}
+
 function clasificar(original) {
-  const t = limpiar(original);
+  const cambios = [], t = corregir(limpiar(original), cambios);
   const informe = /reporte|resumen|informe|como (vamos|va|estamos)|suger|recomiend|consej/.test(t);
   const partes = t.split(/:\s+|\s+y\s+(?=\d+\s+(?:pollit|pollo|polla|gallin|gallo|aves?\b))|[.;!?]+(?!\d)|,(?!\d)|\s+(?=(?:y\s+)?(?:vendi|compre|compramos|pague|gaste|mande|envie|lleve|puse a incubar|murio|murieron|trajeron|traje|nacieron|llegaron)\b)|\s+y\s+(?=(?:del |en el |el )?corral)|\b(?:tambien|luego|ademas)\b/)
     .map(x => x && x.replace(/^\s*y\s+/, '').replace(/\s+y\s*$/, '').trim()).filter(x => x && x !== 'y');
@@ -120,7 +163,7 @@ function clasificar(original) {
     else sin.push(c);
   }
   const fecha = /\bayer\b/.test(t) ? sumaDias(D.hoy, -1) : D.hoy;
-  return { items: items.map(x => ({ ...x, fecha })), sin, informe };
+  return { items: items.map(x => ({ ...x, fecha })), sin, informe, cambios };
 }
 
 // ---------- Pregunta cuando baja la postura ----------
@@ -201,6 +244,7 @@ function pantallaAsistente() {
   <p><button id="as_ordenar">Ordenar</button> <button class="s" id="as_informe">Ver reporte y sugerencias</button></p>
   <small>Separe cada cosa con «y» o con una pausa. Diga el número de corral. Al dictar, el audio lo procesa el navegador (en Chrome, Google).</small></div>
   ${asis.informe ? informeHoy() : ''}
+  ${asis.items && asis.cambios?.length ? `<div class="c al">Interpreté: ${asis.cambios.map(([a, b]) => `«${e(a)}» como <strong>${e(b)}</strong>`).join(', ')}. Revise que sea correcto.</div>` : ''}
   ${asis.items ? asis.items.map(tarjeta).join('') + (asis.sinEntender.length ? `<div class="c al">No entendí: «${asis.sinEntender.map(e).join('», «')}». Corrija el texto y toque Ordenar otra vez.</div>` : '')
     + (asis.items.length ? '<p><button id="as_guardar" class="grande">Confirmar y guardar</button></p>' : asis.informe ? '' : '<div class="c">No encontré nada para guardar.</div>') : ''}`;
 }
@@ -296,7 +340,7 @@ document.getElementById('v').addEventListener('click', ev => {
   else if (que === 'ordenar') {
     asis.texto = document.getElementById('as_texto').value;
     if (!asis.texto.trim()) return alert('Hable o escriba primero.');
-    const r = clasificar(asis.texto); asis.items = r.items; asis.sinEntender = r.sin; asis.informe = r.informe; pintar();
+    const r = clasificar(asis.texto); asis.items = r.items; asis.sinEntender = r.sin; asis.informe = r.informe; asis.cambios = r.cambios; pintar();
   }
   else if (que === 'informe') { asis.informe = true; pintar() }
   else if (que === 'quitar') { leerTarjetas(); asis.items.splice(+a, 1); pintar() }
