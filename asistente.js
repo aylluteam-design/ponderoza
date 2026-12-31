@@ -55,17 +55,54 @@ const conceptoDe = (t, usado) => t.replace(usado || '', ' ')
   .replace(/\b(hoy|ayer|tambien|luego|despues|vendi|vendimos|compre|compramos|pague|pagamos|gaste|gastamos|al contado|contado|al credito|a credito|credito|fiado|soles)\b/g, ' ')
   .replace(/\s+/g, ' ').trim().replace(/^de /, '');
 
+// Razas como se suelen decir o dictar -> como estan escritas en el inventario
+const RAZAS = [[/rh?ode|road island/, 'RODHE ISLAND'], [/sus+ex/, 'SUSSEX'], [/maran[stz]*/, 'MARANS'], [/leg+h?or/, 'LEGORHT'], [/brah?ama|brahma/, 'BRAHAMA'],
+  [/w[iy]a?n[od]+ot+e/, 'WYNODOTTE'], [/ply?mou?[th]+/, 'PLYMOUHT ROCK'], [/new ?ha[mn]/, 'NEW HANSPIRE'], [/ameru?a?can/, 'AMERUCANO'], [/a[ur]+acan/, 'ARAUCANA'],
+  [/careoco/, 'CAREOCO'], [/collonco/, 'COLLONCO'], [/jersey/, 'JERSEY GIGANTE'], [/hibrid/, 'HIBRIDO'], [/crioll/, 'CRIOLLO']];
+const ANIMAL = /\b(pollitos?|pollit[ao]s|pollos?|pollas?|gallinas?|gallos?|aves?)\b/;
+const categoriaAve = a => !a ? '' : /pollit/.test(a) ? 'POLLITO' : /poll/.test(a) ? 'POLLO' : 'AVE ADULTA';
+const razaDe = t => RAZAS.find(([r]) => r.test(t));
+
+function ave(c, items) {
+  const previa = [...items].reverse().find(x => x.clase === 'ave');
+  const animal = c.match(ANIMAL)?.[0], raza = razaDe(c), n = c.match(/\b(\d+)\b/);
+  const resto = c.replace(/\b\d+\b/, ' ').replace(ANIMAL, ' ').replace(raza ? new RegExp('\\S*(?:' + raza[0].source + ')\\S*(?: island| red| rock)?') : /$^/, ' ')
+    .replace(/\b(tenemos|hay|tengo|son|y|de|raza|los|las|el|la)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (n && (animal || raza)) return { nuevo: { clase: 'ave', categoria: categoriaAve(animal) || previa?.categoria || 'POLLO',
+    sexo: /gallina|polla\b|hembra/.test(c) ? 'HEMBRA' : /gallo|macho/.test(c) ? 'MACHO' : '-', raza: raza ? raza[1] : resto.toUpperCase(), descripcion: raza ? resto : '', cantidad: +n[1] } };
+  // nombre suelto despues de una cantidad: completa el anterior
+  if (previa && !n && items[items.length - 1] === previa && (raza || /^olive/.test(c))) {
+    if (!previa.raza && raza) previa.raza = raza[1];
+    else previa.descripcion = (previa.descripcion + ' ' + (/^olive/.test(c) ? 'Oliver eggs' : c)).trim();
+    return { junto: true };
+  }
+  return null;
+}
+
+function vaciar(c) {
+  const cat = categoriaAve(c.match(ANIMAL)?.[0]);
+  if (!cat) return null;
+  const todas = /\baves?\b/.test(c.match(ANIMAL)[0]);
+  const filas = D.aves.filter(a => a.cantidad > 0 && (todas || String(a.categoria).toUpperCase() === cat));
+  return { clase: 'vaciar', categoria: todas ? 'TODAS LAS AVES' : cat, filas: filas.map(a => ({ fila: a.fila, cantidad: a.cantidad, nombre: `${a.categoria} ${a.raza} ${a.descripcion || ''}`.trim() })) };
+}
+
 function clasificar(original) {
   const t = limpiar(original);
-  const partes = t.split(/[.;!?]+(?!\d)|,(?!\d)|\s+(?=(?:y\s+)?(?:vendi|compre|compramos|pague|gaste|mande|envie|lleve|puse a incubar|murio|murieron|trajeron|traje|nacieron|llegaron)\b)|\s+y\s+(?=(?:del |en el |el )?corral)|\b(?:tambien|luego|ademas)\b/)
+  const informe = /reporte|resumen|informe|como (vamos|va|estamos)|suger|recomiend|consej/.test(t);
+  const partes = t.split(/:\s+|\s+y\s+(?=\d+\s+(?:pollit|pollo|polla|gallin|gallo|aves?\b))|[.;!?]+(?!\d)|,(?!\d)|\s+(?=(?:y\s+)?(?:vendi|compre|compramos|pague|gaste|mande|envie|lleve|puse a incubar|murio|murieron|trajeron|traje|nacieron|llegaron)\b)|\s+y\s+(?=(?:del |en el |el )?corral)|\b(?:tambien|luego|ademas)\b/)
     .map(x => x && x.replace(/^\s*y\s+/, '').replace(/\s+y\s*$/, '').trim()).filter(x => x && x !== 'y');
   const items = [], sin = [];
   for (const c of partes) {
     let m;
+    if (informe && /reporte|resumen|informe|como (vamos|va|estamos)|suger|recomiend|consej/.test(c) && !/\b(vend|compr|pagu|gast|corral|pollo|gallin|gallo)/.test(c)) continue;
+    if (/^(actualiza\w*|registra\w*|anota\w*)\b.*inventario|^en (el )?(la )?anterio|^(solamente|solo|por favor|gracias)\b|^(tenemos|hay) lo sig/.test(c)) continue;
+    if (/\b(borra\w*|elimina\w*|quita\w*|vacia\w*)\b/.test(c)) { const v = vaciar(c); if (v) { items.push(v); continue } }
     if (/^(ayer|hoy|al contado|contado|al credito|a credito|fiado)$/.test(c)) {
       const u = items[items.length - 1]; if (u && u.pago && !/ayer|hoy/.test(c)) u.pago = enContado(c); continue;
     }
     if (/ninguna?\b.*(baja|muert)|sin bajas|no hubo/.test(c)) continue;
+    if (!/\b(vend|compr|pagu|gast|muri|muert|bajas?|traje|trajeron|llegaron|nacieron|incub|corral|huevos?)/.test(c)) { const a = ave(c, items); if (a) { if (a.nuevo) items.push(a.nuevo); continue } }
     if (/incub/.test(c) && (m = c.match(/(\d+)/))) items.push({ clase: 'incubacion', huevos: +m[1] });
     else if (/muri|muert|\bbajas?\b/.test(c)) {
       const k = c.match(/corral\D{0,5}(\d+)/), n = c.replace(/corral\D{0,5}\d+/, '').match(/(\d+)/);
@@ -83,7 +120,7 @@ function clasificar(original) {
     else sin.push(c);
   }
   const fecha = /\bayer\b/.test(t) ? sumaDias(D.hoy, -1) : D.hoy;
-  return { items: items.map(x => ({ ...x, fecha })), sin };
+  return { items: items.map(x => ({ ...x, fecha })), sin, informe };
 }
 
 // ---------- Pregunta cuando baja la postura ----------
@@ -119,8 +156,23 @@ function preguntas() {
     `<button class="s chip" id="as_causa_${x.corral}_${i}">${c}</button>`).join(' ')}</div></div>`).join('');
 }
 
+// ---------- Reporte y sugerencias ----------
+function informeHoy() {
+  const porCat = porGrupo(D.aves.filter(a => a.cantidad > 0), x => x.categoria, x => x.cantidad);
+  const sug = [];
+  if (D.corrales_hoy < D.corrales.length) sug.push(`Falta anotar ${D.corrales.length - D.corrales_hoy} corrales hoy.`);
+  if (D.dias_alimento == null) sug.push('Anote cuántos kilos de alimento tiene, para avisarle antes de que se acabe.');
+  else if (D.dias_alimento < 7) sug.push(`Compre alimento: queda para ${D.dias_alimento.toFixed(0)} días.`);
+  if (!D.desparasitar) sug.push('No hay desparasitación registrada.');
+  else if (D.desparasitar <= D.hoy) sug.push('Toca desparasitar.');
+  if (D.por_cobrar > 0) sug.push(`Tiene ${s(D.por_cobrar)} por cobrar.`);
+  if (D.ventas_mes < D.gastos_mes) sug.push('Este mes los gastos superan a las ventas.');
+  return `<div class="c"><h2>Reporte del mes</h2>${tabla(['Dato', 'Valor'], [['Huevos', D.huevos_mes], ['Ventas', s(D.ventas_mes)], ['Gastos', s(D.gastos_mes)], ['Resultado', s(D.ventas_mes - D.gastos_mes)], ...porCat.map(x => [e(x[0]), x[1]])])}
+  <h3>Sugerencias</h3>${sug.map(x => `<div class="c al">${x}</div>`).join('') || '<small>Todo en orden.</small>'}</div>`;
+}
+
 // ---------- Pantalla ----------
-const NOMBRE = { huevos: '🥚 Producción', movimiento: '💰 Venta o gasto', incubacion: '🐣 Incubación', baja: '🩺 Baja', ingreso: '🐔 Ingreso de aves' };
+const NOMBRE = { huevos: '🥚 Producción', movimiento: '💰 Venta o gasto', incubacion: '🐣 Incubación', baja: '🩺 Baja', ingreso: '🐔 Ingreso de aves', ave: '📋 Inventario: agregar', vaciar: '🧹 Inventario: poner en cero' };
 const entrada = (i, k, l, v, tipo = 'text') => `<div><label>${l}</label><input id="as_${i}_${k}" type="${tipo}" step="any" value="${e(v)}"></div>`;
 const opciones = (i, k, l, o, v) => `<div><label>${l}</label><select id="as_${i}_${k}">${o.map(x => `<option value="${e(x)}"${x == v ? ' selected' : ''}>${e(x || '—')}</option>`).join('')}</select></div>`;
 
@@ -133,18 +185,24 @@ function tarjeta(x, i) {
   if (x.clase === 'incubacion') campos = entrada(i, 'huevos', 'Huevos a incubar', x.huevos, 'number');
   if (x.clase === 'baja') campos = opciones(i, 'corral', 'Corral', corrales, x.corral) + entrada(i, 'cantidad', 'Aves', x.cantidad, 'number') + entrada(i, 'nota', 'Nota', x.nota);
   if (x.clase === 'ingreso') campos = entrada(i, 'raza', 'Raza', x.raza) + entrada(i, 'cantidad', 'Cantidad', x.cantidad, 'number') + entrada(i, 'origen', 'Criadero de origen', x.origen);
-  return `<div class="c"><div class="top"><h2>${NOMBRE[x.clase]}</h2><button class="s" id="as_quitar_${i}">Quitar</button></div><div class="r">${campos}${entrada(i, 'fecha', 'Fecha', x.fecha, 'date')}</div></div>`;
+  if (x.clase === 'ave') campos = opciones(i, 'categoria', 'Categoría', ['POLLITO', 'POLLO', 'AVE JOVEN', 'AVE ADULTA'], x.categoria) + opciones(i, 'sexo', 'Sexo', ['-', 'HEMBRA', 'MACHO'], x.sexo)
+    + entrada(i, 'raza', 'Raza', x.raza) + entrada(i, 'descripcion', 'Descripción', x.descripcion) + entrada(i, 'cantidad', 'Cantidad', x.cantidad, 'number');
+  if (x.clase === 'vaciar') return `<div class="c al"><div class="top"><h2>${NOMBRE.vaciar}</h2><button class="s" id="as_quitar_${i}">Quitar</button></div><p>Categoría <strong>${e(x.categoria)}</strong>: ${suma(x.filas, f => f.cantidad)} aves en ${x.filas.length} filas quedarán en 0. Revise la lista:</p>${tabla(['Ave', 'Tenía'], x.filas.map(f => [e(f.nombre), f.cantidad]))}</div>`;
+  return `<div class="c"><div class="top"><h2>${NOMBRE[x.clase]}</h2><button class="s" id="as_quitar_${i}">Quitar</button></div><div class="r">${campos}${x.clase === 'ave' ? '' : entrada(i, 'fecha', 'Fecha', x.fecha, 'date')}</div></div>`;
 }
 
 function pantallaAsistente() {
   const voz = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const botonVoz = esIOS() ? '<div class="c al">Para dictar: toque el cuadro de abajo y luego el micrófono 🎤 del teclado.</div>'
+    : voz ? `<p><button id="as_hablar" class="grande">${asis.escucha ? '⏹ Terminar de hablar' : '🎤 Tocar para hablar'}</button></p>` : '<p><small>Este navegador no permite dictar: escriba abajo.</small></p>';
   return `<div class="c form"><div class="top"><h2>Cuénteme su día. Yo lo ordeno.</h2><button class="s" id="as_cerrar">Cerrar</button></div>
-  ${voz ? `<p><button id="as_hablar" class="grande">${asis.escucha ? '⏹ Terminar de hablar' : '🎤 Tocar para hablar'}</button></p>` : '<p><small>Este navegador no permite dictar: escriba abajo.</small></p>'}
+  ${botonVoz}
   <textarea id="as_texto" rows="4" placeholder="Ej.: Del corral dos salieron cuatro huevos, vendí un kilo a quince al contado, compré un saco de alimento a noventa y cinco y mandé veinticuatro huevos a incubar">${e(asis.texto)}</textarea>
-  <p><button id="as_ordenar">Ordenar</button></p>
+  <p><button id="as_ordenar">Ordenar</button> <button class="s" id="as_informe">Ver reporte y sugerencias</button></p>
   <small>Separe cada cosa con «y» o con una pausa. Diga el número de corral. Al dictar, el audio lo procesa el navegador (en Chrome, Google).</small></div>
+  ${asis.informe ? informeHoy() : ''}
   ${asis.items ? asis.items.map(tarjeta).join('') + (asis.sinEntender.length ? `<div class="c al">No entendí: «${asis.sinEntender.map(e).join('», «')}». Corrija el texto y toque Ordenar otra vez.</div>` : '')
-    + (asis.items.length ? '<p><button id="as_guardar" class="grande">Confirmar y guardar</button></p>' : '<div class="c">No encontré nada para guardar.</div>') : ''}`;
+    + (asis.items.length ? '<p><button id="as_guardar" class="grande">Confirmar y guardar</button></p>' : asis.informe ? '' : '<div class="c">No encontré nada para guardar.</div>') : ''}`;
 }
 
 const INICIO = V.Inicio.bind(V);
@@ -155,20 +213,37 @@ function leerTarjetas() {
   (asis.items || []).forEach((x, i) => { for (const k in x) { const el = document.getElementById(`as_${i}_${k}`); if (el) x[k] = el.value } });
 }
 
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function soltarMicro(r) { if (asis.escucha !== r) return; asis.escucha = null; if (asis.abierto && tab === 'Inicio') pintar() }
+
 function dictar() {
-  if (asis.escucha) { asis.escucha.stop(); return }
-  const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = new R();
-  r.lang = 'es-PE'; r.continuous = true; r.interimResults = false;
+  if (asis.escucha) { // terminar: si el navegador no responde, se libera a la fuerza
+    const r = asis.escucha; r.stop(); setTimeout(() => { if (asis.escucha === r) { r.abort(); soltarMicro(r) } }, 1500); return;
+  }
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = new R(), movil = /android|mobile/i.test(navigator.userAgent);
+  r.lang = 'es-PE'; r.continuous = !movil; r.interimResults = true;
+  const base = asis.texto ? asis.texto + ', ' : '';
+  let reloj;
+  const vigilar = () => { clearTimeout(reloj); reloj = setTimeout(() => { r.abort(); soltarMicro(r) }, 12000) };
   r.onresult = ev => {
-    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) asis.texto = (asis.texto ? asis.texto + ', ' : '') + ev.results[i][0].transcript.trim();
+    vigilar();
+    asis.texto = base + [...ev.results].map(x => x[0].transcript.trim()).join(', ');
     const t = document.getElementById('as_texto'); if (t) t.value = asis.texto;
   };
-  r.onerror = ev => { if (ev.error !== 'aborted' && ev.error !== 'no-speech') alert(ev.error === 'not-allowed' ? 'Permita el micrófono para dictar, o escriba el texto.' : 'No pude escuchar (' + ev.error + '). Puede escribir el texto.') };
-  r.onend = () => { asis.escucha = null; if (asis.abierto && tab === 'Inicio') pintar() };
-  asis.escucha = r; r.start(); pintar();
+  r.onerror = ev => { soltarMicro(r); if (ev.error !== 'aborted' && ev.error !== 'no-speech') alert(ev.error === 'not-allowed' ? 'Permita el micrófono para dictar, o escriba el texto.' : 'No pude escuchar (' + ev.error + '). Puede usar el micrófono del teclado.') };
+  r.onend = () => { clearTimeout(reloj); soltarMicro(r) };
+  asis.escucha = r;
+  try { r.start(); vigilar() } catch { asis.escucha = null }
+  pintar();
 }
 
 async function guardarItem(x, u) {
+  if (x.clase === 'vaciar') { for (const f of x.filas) await cambiar('aves', { cantidad: 0 }, 'fila', f.fila); return }
+  if (x.clase === 'ave') {
+    const fila = Math.max(0, ...D.aves.map(a => a.fila)) + 1;
+    const nueva = { fila, codigo: 'VOZ-' + fila, categoria: x.categoria, sexo: x.sexo, raza: texto(String(x.raza).trim(), 'raza'), descripcion: x.descripcion, cantidad: num(x.cantidad, 1) };
+    await insertar('aves', nueva); D.aves.push(nueva); return;
+  }
   const fecha = fechaOk(x.fecha);
   if (x.clase === 'huevos') {
     const c = D.corrales.find(k => k.corral === String(x.corral));
@@ -193,6 +268,9 @@ async function guardarTodo() {
   leerTarjetas();
   const pisa = asis.items.filter(x => x.clase === 'huevos' && D.registro[x.fecha + '|' + x.corral] != null);
   if (pisa.length && !confirm('Ya hay huevos anotados ese día en el corral ' + pisa.map(x => x.corral).join(', ') + '. ¿Reemplazarlos?')) return;
+  const cero = asis.items.find(x => x.clase === 'vaciar');
+  if (cero && !confirm(`Se pondrán en cero ${suma(cero.filas, f => f.cantidad)} aves de ${cero.categoria}. ¿Continuar?`)) return;
+  asis.items.sort((a, b) => (b.clase === 'vaciar') - (a.clase === 'vaciar')); // primero se vacia, luego se agrega
   const boton = document.getElementById('as_guardar'); if (boton) boton.disabled = true;
   let hechos = 0;
   try {
@@ -218,8 +296,9 @@ document.getElementById('v').addEventListener('click', ev => {
   else if (que === 'ordenar') {
     asis.texto = document.getElementById('as_texto').value;
     if (!asis.texto.trim()) return alert('Hable o escriba primero.');
-    const r = clasificar(asis.texto); asis.items = r.items; asis.sinEntender = r.sin; pintar();
+    const r = clasificar(asis.texto); asis.items = r.items; asis.sinEntender = r.sin; asis.informe = r.informe; pintar();
   }
+  else if (que === 'informe') { asis.informe = true; pintar() }
   else if (que === 'quitar') { leerTarjetas(); asis.items.splice(+a, 1); pintar() }
   else if (que === 'guardar') guardarTodo();
   else if (que === 'causa') {
