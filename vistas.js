@@ -21,10 +21,16 @@ const tablaMov=l=>tabla(['Fecha','Tipo','Concepto','Categoría','Monto','Pago','
 
 const dias=f=>Math.round((Date.parse(D.hoy)-Date.parse(f))/864e5);
 const edad=f=>{const d=dias(f);if(d<0)return'—';if(d<14)return d+(d==1?' día':' días');if(d<84)return Math.floor(d/7)+' semanas';const m=Math.floor(d/30.4375);return m<24?m+' meses':Math.floor(m/12)+' años'+(m%12?' y '+m%12+' meses':'')};
+const filtroAves={categoria:'',raza:'',sexo:'',ceros:false};
+const ORDEN_CAT=['POLLITO','POLLO','AVE JOVEN','AVE ADULTA'];
 const tablaAves=()=>{const hay=!D.aves.length||'fecha_nacimiento' in D.aves[0];
- const t=tabla(['Código','Categoría','Sexo','Raza','Descripción','Cantidad',...(hay?['Nacimiento','Edad']:[])],D.aves.map(a=>[...['codigo','categoria','sexo','raza','descripcion'].map(c=>e(a[c])),`<input type="number" style="width:80px" data-ave="${+a.fila}" value="${+a.cantidad}">`,
+ const lista=D.aves.filter(a=>['categoria','raza','sexo'].every(c=>!filtroAves[c]||a[c]===filtroAves[c])&&(filtroAves.ceros||a.cantidad>0))
+  .sort((a,b)=>ORDEN_CAT.indexOf(a.categoria)-ORDEN_CAT.indexOf(b.categoria)||String(a.raza).localeCompare(String(b.raza))||String(a.sexo).localeCompare(String(b.sexo)));
+ const elegir=(c,t)=>`<div><label>${t}</label><select data-fa="${c}"><option value="">Todas</option>${[...new Set(D.aves.map(a=>a[c]).filter(Boolean))].sort().map(x=>`<option value="${e(x)}"${x===filtroAves[c]?' selected':''}>${e(x)}</option>`).join('')}</select></div>`;
+ const filtros=`<div class="r">${elegir('categoria','Categoría')}${elegir('raza','Raza')}${elegir('sexo','Sexo')}</div><p><label><input type="checkbox" data-fa="ceros"${filtroAves.ceros?' checked':''}> Mostrar también los que están en 0</label><br><strong>${suma(lista,a=>a.cantidad)} aves</strong> en ${lista.length} filas</p>`;
+ const t=tabla(['Código','Categoría','Sexo','Raza','Descripción','Cantidad',...(hay?['Nacimiento','Edad']:[])],lista.map(a=>[...['codigo','categoria','sexo','raza','descripcion'].map(c=>e(a[c])),`<input type="number" style="width:80px" data-ave="${+a.fila}" value="${+a.cantidad}">`,
   ...(hay?[`<input type="date" style="width:150px" max="${D.hoy}" data-nac="${+a.fila}" value="${e(a.fecha_nacimiento)}">`,a.fecha_nacimiento?edad(a.fecha_nacimiento)+(a.nac_aprox?' <small>(aprox.)</small>':''):`<input type="number" style="width:130px" min="0" placeholder="meses" data-meses="${+a.fila}">`]:[])]));
- return (hay?'<small>Pon la fecha de nacimiento. Si no la recuerdas, escribe en Edad cuántos meses tiene aproximadamente.</small>':'<div class="c al">Para anotar nacimientos falta ejecutar <b>agregar_nacimiento.sql</b> en Supabase (una sola vez).</div>')+t};
+ return (hay?'<small>Pon la fecha de nacimiento. Si no la recuerdas, escribe en Edad cuántos meses tiene aproximadamente.</small>':'<div class="c al">Para anotar nacimientos falta ejecutar <b>agregar_nacimiento.sql</b> en Supabase (una sola vez).</div>')+filtros+t};
 
 const V={
 Inicio(){const a=[];

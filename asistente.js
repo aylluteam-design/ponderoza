@@ -57,7 +57,7 @@ const conceptoDe = (t, usado) => t.replace(usado || '', ' ')
 
 // Razas como se suelen decir o dictar -> como estan escritas en el inventario
 const RAZAS = [[/rh?ode|road island/, 'RODHE ISLAND'], [/sus+ex/, 'SUSSEX'], [/maran[stz]*/, 'MARANS'], [/leg+h?or/, 'LEGORHT'], [/brah?ama|brahma/, 'BRAHAMA'],
-  [/w[iy]a?n[od]+ot+e/, 'WYNODOTTE'], [/ply?mou?[th]+/, 'PLYMOUHT ROCK'], [/new ?ha[mn]/, 'NEW HANSPIRE'], [/amer[au]*can/, 'AMERUCANO'], [/arauc|aurac|aracu/, 'ARAUCANA'],
+  [/w[iy]a?n[od]+ot+e/, 'WYNODOTTE'], [/ply?mou?[th]+/, 'PLYMOUHT ROCK'], [/new ?ha[mn]/, 'NEW HANSPIRE'], [/amer[au]*can/, 'AMERUCANO'], [/arauc|aurac|aracu/, 'AURACANA'],
   [/careoco/, 'CAREOCO'], [/collonco/, 'COLLONCO'], [/jersey/, 'JERSEY GIGANTE'], [/hibrid/, 'HIBRIDO'], [/crioll/, 'CRIOLLO']];
 const ANIMAL = /\b(pollitos?|pollit[ao]s|pollos?|pollas?|gallinas?|gallos?|aves?)\b/;
 const categoriaAve = a => !a ? '' : /pollit/.test(a) ? 'POLLITO' : /poll/.test(a) ? 'POLLO' : 'AVE ADULTA';

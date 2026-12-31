@@ -310,7 +310,8 @@ function eventos() {
   $('#v').oninput = () => sucio = true;
   $('#v').onchange = async ev => {
     const t = ev.target, d = t.dataset;
-    if (d.reg) { const k = d.reg; reg[k] = k === 'd' || k === 'h' ? +t.value : t.value; reg.p = null;
+    if (d.fa) { filtroAves[d.fa] = d.fa === 'ceros' ? t.checked : t.value; pintar() }
+    else if (d.reg) { const k = d.reg; reg[k] = k === 'd' || k === 'h' ? +t.value : t.value; reg.p = null;
       if (k === 'a') { reg.d = 1; reg.h = null } else if (k === 'd' && reg.h && reg.h < reg.d) reg.h = reg.d;
       else if (k === 'h' && reg.d > reg.h) reg.d = reg.h;
       else if (k === 'd' && !reg.h) { const a = reg.a || D.mes.slice(0, 4), m = a === D.mes.slice(0, 4) ? +D.mes.slice(5) : 12; if (reg.d > m) reg.h = reg.d }
