@@ -209,8 +209,8 @@ function informeHoy() {
   if (!D.desparasitar) sug.push('No hay desparasitación registrada.');
   else if (D.desparasitar <= D.hoy) sug.push('Toca desparasitar.');
   if (D.por_cobrar > 0) sug.push(`Tiene ${s(D.por_cobrar)} por cobrar.`);
-  if (D.ventas_mes < D.gastos_mes) sug.push('Este mes los gastos superan a las ventas.');
-  return `<div class="c"><h2>Reporte del mes</h2>${tabla(['Dato', 'Valor'], [['Huevos', D.huevos_mes], ['Ventas', s(D.ventas_mes)], ['Gastos', s(D.gastos_mes)], ['Resultado', s(D.ventas_mes - D.gastos_mes)], ...porCat.map(x => [e(x[0]), x[1]])])}
+  if (D.ventas_mes < D.gastos_mes) sug.push('Este año los gastos superan a las ventas.');
+  return `<div class="c"><h2>Reporte del año</h2>${tabla(['Dato', 'Valor'], [['Huevos', D.huevos_mes], ['Ventas', s(D.ventas_mes)], ['Gastos', s(D.gastos_mes)], ['Resultado', s(D.ventas_mes - D.gastos_mes)], ...porCat.map(x => [e(x[0]), x[1]])])}
   <h3>Sugerencias</h3>${sug.map(x => `<div class="c al">${x}</div>`).join('') || '<small>Todo en orden.</small>'}</div>`;
 }
 

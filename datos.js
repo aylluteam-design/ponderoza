@@ -16,7 +16,7 @@ async function todo(tabla, orden) {
 }
 
 async function cargar() {
-  const mes = $('#mes').value || hoyLocal().slice(0, 7), hoy = hoyLocal();
+  const mes = $('#mes').value || hoyLocal().slice(0, 4), hoy = hoyLocal();
   const [aj, cor, prod, movs, salud, aves, productos] = await Promise.all([
     todo('ajustes', ['user_id']), todo('corrales', ['numero']), todo('produccion', ['fecha', 'corral']),
     todo('movimientos', ['id']), todo('salud', ['id']), todo('aves', ['fila']), todo('productos', ['codigo'])]);
@@ -44,6 +44,8 @@ async function cargar() {
       gastos: gastos.filter(x => x.fecha.startsWith(m)).reduce((t, x) => t + +x.monto, 0) };
   });
 
+  const anios = [...new Set([hoy.slice(0, 4), mes, ...meses.map(m => m.mes.slice(0, 4)), ...pedidos.map(p => (p.fecha || '').slice(0, 4))])].filter(Boolean).sort().reverse();
+
   // Saldos: iniciales + movimientos posteriores a la fecha de corte
   let saldo = null;
   if (ampliado) {
@@ -59,12 +61,12 @@ async function cargar() {
       resultados: +c.ini_resultados + nuevos.reduce((t, m) => t + (m.tipo === 'venta' ? 1 : -1) * m.monto, 0)
     };
   }
-  const ant = new Date(Date.parse(mes + '-01') - 864e5).toISOString().slice(0, 7);
+  const ant = String(mes - 1);
   let incubaciones = null, ingresos = null; // nulos hasta ejecutar actualizacion.sql
   try { [incubaciones, ingresos] = await Promise.all([todo('incubaciones', ['enviado', 'id']), todo('ingresos', ['fecha', 'id'])]) } catch { incubaciones = ingresos = null }
   D = {
     incubaciones, ingresos,
-    hoy, mes, mes_ant: ant, config: c, gallinas: n, corrales, prod, meses, saldo, ampliado, pedidos, historico,
+    hoy, mes, mes_ant: ant, config: c, gallinas: n, corrales, prod, meses: meses.filter(m => m.mes.startsWith(mes)), anios, meses_todos: meses, saldo, ampliado, pedidos, historico,
     mejor: corrales.filter(x => x.postura != null).sort((a, b) => b.postura - a.postura)[0],
     dias: Object.entries(dias).sort(), huevos_mes: huevos(delMes), postura_mes: postura(delMes),
     huevos_hoy: huevos(deHoy), corrales_hoy: deHoy.length, postura_hoy: postura(deHoy),
@@ -76,7 +78,7 @@ async function cargar() {
     salud: salud.map(x => ({ ...x, corral: x.corral ?? '', cantidad: x.cantidad ?? '', nota: x.nota ?? '' })), aves, productos,
     correo: (await sb.auth.getSession()).data.session?.user.email ?? ''
   };
-  $('#mes').value = mes; dia = dia || hoy; pintar();
+  $('#mes').innerHTML = anios.map(a => `<option>${a}</option>`).join(''); $('#mes').value = mes; dia = dia || hoy; pintar();
 }
 
 const num = (v, min = 0) => { const n = Number(v); if (String(v).trim() === '' || !(n >= min)) throw new Error('Revisa el número ingresado: "' + v + '"'); return n };
@@ -87,7 +89,7 @@ const uid = async () => ok(await sb.auth.getSession()).session.user.id;
 async function guardar(fn, fecha, callar) {
   try {
     await fn();
-    if (fecha) $('#mes').value = fecha.slice(0, 7);
+    if (fecha) { const a = fecha.slice(0, 4), s = $('#mes'); if (![...s.options].some(o => o.value === a)) s.add(new Option(a)); s.value = a }
     await cargar();
     if (!callar) alert('Guardado.');
   } catch (e) { alert('No se guardó: ' + e.message) }
@@ -309,14 +311,14 @@ function convertir() {
 // ---------- Eventos e ingreso ----------
 function eventos() {
   $('#nav').onclick = ev => { if (ev.target.tagName === 'BUTTON') { tab = ev.target.textContent; previa = null; libre = null; if (D) pintar(); scrollTo(0, 0) } };
-  $('#mes').onchange = () => D && cargar();
+  $('#mes').onchange = () => { if (!D) return; reg = { a: null, d: 1, h: null, c: '', p: null }; cargar() };
   $('#v').oninput = () => sucio = true;
   $('#v').onchange = async ev => {
     const t = ev.target, d = t.dataset;
     if (d.reg) { const k = d.reg; reg[k] = k === 'd' || k === 'h' ? +t.value : t.value; reg.p = null;
       if (k === 'a') { reg.d = 1; reg.h = null } else if (k === 'd' && reg.h && reg.h < reg.d) reg.h = reg.d;
       else if (k === 'h' && reg.d > reg.h) reg.d = reg.h;
-      else if (k === 'd' && !reg.h) { const a = reg.a || D.mes.slice(0, 4), m = a === D.mes.slice(0, 4) ? +D.mes.slice(5) : 12; if (reg.d > m) reg.h = reg.d }
+      else if (k === 'd' && !reg.h) { const m = 12; if (reg.d > m) reg.h = reg.d }
       $('#reg').innerHTML = registro() }
     else if (t.id === 'dia') { dia = t.value; pintar() }
     else if (t.id === 'archivo' && t.files[0]) { try { abrir(XLSX.read(await t.files[0].arrayBuffer())); pintar() } catch (e) { alert('No pude leer el archivo: ' + e.message) } }

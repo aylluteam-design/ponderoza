@@ -27,32 +27,29 @@ Inicio(){const a=[];
  if(D.dias_alimento!=null&&D.dias_alimento<7)a.push(`Alimento para ${D.dias_alimento.toFixed(0)} días.`);
  if(D.desparasitar&&D.desparasitar<=D.hoy)a.push('Toca desparasitar.');
  const prom=D.dias.length?D.huevos_mes/D.dias.length:null;
- if(prom!=null&&prom<D.equilibrio)a.push(`Este mes promedias ${prom.toFixed(1)} huevos por día; el alimento pide ${D.equilibrio.toFixed(1)}.`);
- return `<div class="r">${card('Gallinas activas',D.gallinas)}${card('Huevos hoy',D.huevos_hoy,pct(D.postura_hoy)+' de postura')}${card('Huevos del mes',D.huevos_mes,pct(D.postura_mes)+' de postura')}${card('Equilibrio (solo alimento)',r2(D.equilibrio),'huevos por día · '+s(D.costo_dia)+' diarios')}${card('Alimento',D.dias_alimento==null?'—':D.dias_alimento.toFixed(0)+' días',D.kg_almacen==null?'anótalo en Inventario':D.kg_almacen.toFixed(1)+' kg estimados')}${card('Resultado del mes',s(D.ventas_mes-D.gastos_mes),'ventas menos gastos')}</div>
+ if(prom!=null&&prom<D.equilibrio)a.push(`Este año promedias ${prom.toFixed(1)} huevos por día; el alimento pide ${D.equilibrio.toFixed(1)}.`);
+ return `<div class="r">${card('Gallinas activas',D.gallinas)}${card('Huevos hoy',D.huevos_hoy,pct(D.postura_hoy)+' de postura')}${card('Huevos del año',D.huevos_mes,pct(D.postura_mes)+' de postura')}${card('Equilibrio (solo alimento)',r2(D.equilibrio),'huevos por día · '+s(D.costo_dia)+' diarios')}${card('Alimento',D.dias_alimento==null?'—':D.dias_alimento.toFixed(0)+' días',D.kg_almacen==null?'anótalo en Inventario':D.kg_almacen.toFixed(1)+' kg estimados')}${card('Resultado del año',s(D.ventas_mes-D.gastos_mes),'ventas menos gastos')}</div>
  ${a.length?'<div class="c al">'+a.join('<br>')+'</div>':''}${caja('Huevos por día',barras(D.dias))}${caja('Ventas por mes',barras(D.meses.map(m=>[m.mes,m.ventas]),s))}`},
 'Producción'(){const meta=D.config.meta_postura??.35,nums=D.corrales.map(c=>c.corral);
- const sem=f=>[0,0,0,0,0].map((_,i)=>suma(f.filter(x=>Math.min(4,Math.floor((+x.fecha.slice(8)-1)/7))==i),x=>x.huevos));
- const act=sem(D.prod.filter(x=>x.fecha.startsWith(D.mes))),ant=sem(D.prod.filter(x=>x.fecha.startsWith(D.mes_ant)));
- return `<div class="r">${card('Huevos del mes',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Merma del mes',pct(merma(delMesM())),suma(delMesM(),x=>x.rotos||0)+' rotos o dañados')}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
+ return `<div class="r">${card('Huevos del año',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Merma del año',pct(merma(delMesM())),suma(delMesM(),x=>x.rotos||0)+' rotos o dañados')}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
  ${form('Anotar huevos',campo('Fecha','dia','date',dia),'Guardar','gh','Deja vacío lo que no anotes; 0 significa que no puso. Los rotos o dañados van incluidos en los huevos puestos.').replace('</div><button',D.corrales.map(c=>campo(`Corral ${c.corral} (${c.gallinas} gall.)`,'c'+c.corral,'number',D.registro[dia+'|'+c.corral]??'')+campo(`C${c.corral}: rotos o dañados`,'r'+c.corral,'number',D.rotos[dia+'|'+c.corral]||'')).join('')+'</div><button')}
  ${caja('Huevos por día',barras(D.dias))}
  ${caja('Rendimiento por corral',tabla(['Corral','Gallinas','Huevos','Prom. diario','Postura','Cumple meta'],D.corrales.map(c=>[c.corral,c.gallinas,c.huevos,c.dias?(c.huevos/c.dias).toFixed(2):'—',pct(c.postura),c.postura==null?'—':c.postura>=meta?'✅':'⚠️'])))}
- ${caja('Semanas: este mes vs. el anterior',tabla(['Semana','Mes anterior','Este mes','Diferencia'],['1','2','3','4','Resto'].map((n,i)=>D.prod.some(x=>x.fecha.startsWith(D.mes_ant))?[n,ant[i],act[i],act[i]-ant[i]]:[n,'—',act[i],'—'])))}
  ${caja('Producción por mes',tabla(['Mes','Huevos','Variación'],D.meses.filter(m=>m.huevos!=null).map((m,i,l)=>[m.mes,m.huevos,i&&l[i-1].huevos?pct(m.huevos/l[i-1].huevos-1):'—']).slice(-12)))}
  ${caja('Registro por corral',`<div id="reg">${registro()}</div>`)}`},
 Rendimiento(){return rendimiento()},
 Caja(){const l=mov().filter(x=>x.fecha.startsWith(D.mes)||(x.pago=='credito'&&!x.saldado));
- return `<div class="r">${card('Efectivo en caja',D.saldo?s(D.saldo.caja):'—','saldo inicial + cobros − pagos')}${card('Ventas del mes',s(D.ventas_mes))}${card('Gastos del mes',s(D.gastos_mes))}${card('Por cobrar',s(D.saldo?D.saldo.cxc:D.por_cobrar))}${card('Por pagar',s(D.saldo?D.saldo.cxp:D.por_pagar))}</div>
+ return `<div class="r">${card('Efectivo en caja',D.saldo?s(D.saldo.caja):'—','saldo inicial + cobros − pagos')}${card('Ventas del año',s(D.ventas_mes))}${card('Gastos del año',s(D.gastos_mes))}${card('Por cobrar',s(D.saldo?D.saldo.cxc:D.por_cobrar))}${card('Por pagar',s(D.saldo?D.saldo.cxp:D.por_pagar))}</div>
  ${form('Nuevo movimiento',sel('Tipo','mt',[['venta','Venta'],['gasto','Gasto']])+campo('Fecha','mf','date',D.hoy)+campo('Concepto','mc')+sel('Categoría (solo gastos)','mg',CATS.map(c=>[c,c]),'Otros')+campo('Monto (S/)','mm','number')+sel('Pago','mp',[['contado','Contado'],['credito','Crédito']]),'Guardar','gm')}
- ${caja('Movimientos del mes y pendientes',tablaMov(l))}`},
+ ${caja('Movimientos del año y pendientes',tablaMov(l))}`},
 Gastos(){const l=D.gastos.filter(x=>x.fecha.startsWith(D.mes)),g=porGrupo(l,x=>x.categoria||'Sin categoría',x=>x.monto),t=suma(l,x=>x.monto);
- return `<div class="r">${card('Gastos del mes',s(t))}${card('Mayor categoría',g[0]?e(g[0][0]):'—',g[0]?s(g[0][1]):'')}${card('Costo por huevo',D.huevos_mes?s(t/D.huevos_mes):'—','gastos del mes / huevos del mes')}</div>
+ return `<div class="r">${card('Gastos del año',s(t))}${card('Mayor categoría',g[0]?e(g[0][0]):'—',g[0]?s(g[0][1]):'')}${card('Costo por huevo',D.huevos_mes?s(t/D.huevos_mes):'—','gastos del año / huevos del año')}</div>
  ${form('Anotar gasto de insumos',campo('Fecha','gf','date',D.hoy)+sel('Categoría','gc',CATS.map(c=>[c,c]),'Alimento')+campo('Detalle','gd1')+campo('Cantidad','gq','number',1)+campo('Unidad','gu')+campo('Precio unitario (S/)','gp1','number')+sel('Pago','gpg',[['contado','Contado'],['credito','Crédito']]),'Guardar','gg')}
  ${caja('Por categoría',tabla(['Categoría','Total','%'],g.map(x=>[e(x[0]),s(x[1]),pct(x[1]/t)])))}
- ${caja('Detalle del mes',tabla(['Fecha','Categoría','Detalle','Cantidad','Unidad','Total'],l.map(x=>[x.fecha,e(x.categoria),e(x.concepto),e(x.cantidad),e(x.unidad),s(x.monto)])))}
+ ${caja('Detalle del año',tabla(['Fecha','Categoría','Detalle','Cantidad','Unidad','Total'],l.map(x=>[x.fecha,e(x.categoria),e(x.concepto),e(x.cantidad),e(x.unidad),s(x.monto)])))}
  ${caja('Gastos por mes',barras(D.meses.map(m=>[m.mes,m.gastos]),s))}`},
-Ventas(){if(!D.ampliado)return falta;const P=D.pedidos,tot=x=>x.cantidad*x.precio;
- return `<div class="r">${card('Ventas del mes',s(D.ventas_mes))}${card('Pedidos',P.length,s(suma(P,tot))+' tentativo')}${card('Pendientes (P)',P.filter(x=>x.estado=='P').length)}</div>
+Ventas(){if(!D.ampliado)return falta;const P=D.pedidos.filter(x=>(x.fecha||'').startsWith(D.mes)||x.estado=='P'),tot=x=>x.cantidad*x.precio;
+ return `<div class="r">${card('Ventas del año',s(D.ventas_mes))}${card('Pedidos',P.length,s(suma(P,tot))+' tentativo')}${card('Pendientes (P)',P.filter(x=>x.estado=='P').length)}</div>
  ${caja('Ventas por mes',barras(D.meses.map(m=>[m.mes,m.ventas]),s)+tabla(['Mes','Ventas','Variación'],D.meses.filter(m=>m.ventas).map((m,i,l)=>[m.mes,s(m.ventas),i&&l[i-1].ventas?pct(m.ventas/l[i-1].ventas-1):'—'])))}
  ${form('Nuevo pedido',campo('Fecha','pf','date',D.hoy)+campo('Cliente','pc')+sel('Persona','pn',[['Natural','Natural'],['Jurídica','Jurídica']])+campo('Contacto','pt')+sel('Producto','pp',D.productos.filter(p=>p.producto).map(p=>[p.codigo,p.codigo+' · '+p.producto]))+campo('Cantidad','pq','number',1)+campo('Precio unitario (vacío = lista)','pu','number')+campo('Distrito','pd')+campo('Región','pr1'),'Guardar pedido','gpe')}
  ${caja('Pedidos por producto',tabla(['Producto','Cantidad'],porGrupo(P,x=>x.producto||x.codigo,x=>x.cantidad).map(x=>[e(x[0]),x[1]])))}
@@ -61,24 +58,24 @@ Ventas(){if(!D.ampliado)return falta;const P=D.pedidos,tot=x=>x.cantidad*x.preci
 Finanzas(){if(!D.ampliado)return falta;const F=estados(),m=F.m,dv=(a,b)=>b?a/b:null;
  const gm=D.gastos.filter(x=>x.fecha.startsWith(D.mes)),alim=suma(gm.filter(x=>x.categoria=='Alimento'),x=>x.monto),kgh=D.huevos_mes/D.config.huevos_por_kg;
  const ms=D.meses.filter(x=>x.ventas||x.gastos).slice(-8);
- return `<div class="r">${card('Ventas del mes',s(m.v))}${card('Utilidad del mes',s(m.n),'margen '+pct(dv(m.n,m.v)))}${card('Costo por huevo',D.huevos_mes?s(dv(D.gastos_mes,D.huevos_mes)):'—','todos los gastos del mes')}${card('Costo por kilo de huevo',kgh?s(D.gastos_mes/kgh):'—','precio de venta '+s(D.config.precio_kg_huevo))}${card('Alimento en el gasto',pct(dv(alim,D.gastos_mes)),s(alim)+' este mes')}${card('Postura del mes',pct(D.postura_mes),'equilibrio: '+r2(D.equilibrio)+' huevos al día')}</div>
+ return `<div class="r">${card('Ventas del año',s(m.v))}${card('Utilidad del año',s(m.n),'margen '+pct(dv(m.n,m.v)))}${card('Costo por huevo',D.huevos_mes?s(dv(D.gastos_mes,D.huevos_mes)):'—','todos los gastos del año')}${card('Costo por kilo de huevo',kgh?s(D.gastos_mes/kgh):'—','precio de venta '+s(D.config.precio_kg_huevo))}${card('Alimento en el gasto',pct(dv(alim,D.gastos_mes)),s(alim)+' este año')}${card('Postura del año',pct(D.postura_mes),'equilibrio: '+r2(D.equilibrio)+' huevos al día')}</div>
  ${caja('Ventas y gastos por mes',pares(ms))}
  ${caja('Estado de resultados',F.resultados)}`},
 Proyecciones(){if(!D.ampliado)return falta;const c=D.config,F=estados(),S=D.saldo;
  const g={g:+(fuc.g??D.gallinas),r:+(fuc.r??(D.postura_mes??.3)),c:+(fuc.c??c.consumo_kg_por_gallina_dia*1000),a:+(fuc.a??c.precio_saco_postura/c.kg_por_saco),h:+(fuc.h??c.precio_kg_huevo),u:+(fuc.u??c.huevos_por_kg)};
  const huevos=g.g*g.r*30,alim=g.g*g.c/1000*30*g.a,venta=huevos/g.u*g.h;
  return `<div class="r">${card('Efectivo en caja',s(S.caja))}${card('Total activos',s(F.act))}${card('Capital de trabajo',s(F.ac_-F.pc))}</div>
- ${caja('Flujo de caja por mes',tabla(['Mes','Cobros','Pagos','Flujo neto','Saldo final'],flujo().map(f=>[f.mes,s(f.cobros),s(f.pagos),s(f.cobros-f.pagos),f.saldo==null?'—':s(f.saldo)])))}
+ ${caja('Flujo de caja por mes',tabla(['Mes','Cobros','Pagos','Flujo neto','Saldo final'],flujo().filter(f=>f.mes.startsWith(D.mes)).map(f=>[f.mes,s(f.cobros),s(f.pagos),s(f.cobros-f.pagos),f.saldo==null?'—':s(f.saldo)])))}
  ${proyeccion()}
  ${F.balance}
  ${form('Cálculo de ganancia mensual (simulador)',campo('Gallinas','f_g','number',g.g)+campo('Postura (0 a 1)','f_r','number',+g.r.toFixed(3))+campo('Consumo (g por gallina al día)','f_c','number',g.c)+campo('Alimento (S/ por kg)','f_a','number',+g.a.toFixed(3))+campo('Huevo (S/ por kg)','f_h','number',g.h)+campo('Huevos por kg','f_u','number',g.u),'Calcular','gsim','No guarda nada.')}
  ${caja('Resultado del simulador',tabla(['Concepto','Al mes'],[['Huevos',huevos.toFixed(0)],['Kilos de huevo',(huevos/g.u).toFixed(1)],['Cartones de 30',(huevos/30).toFixed(1)],['Costo de alimento',s(alim)],['Venta bruta',s(venta)],['<b>Ganancia</b>',s(venta-alim)]]))}`},
 Inventario(){return''}, // se define en inventario.js
 Salud(){const bajas=D.salud.filter(x=>x.tipo=='baja');
- return `<div class="r">${card('Próxima desparasitación',D.desparasitar||'sin registro','cada '+(D.config.dias_desparasitacion??45)+' días')}${card('Bajas del mes',suma(bajas.filter(x=>x.fecha.startsWith(D.mes)),x=>x.cantidad))}${card('Bajas totales',suma(bajas,x=>x.cantidad))}</div>
+ return `<div class="r">${card('Próxima desparasitación',D.desparasitar||'sin registro','cada '+(D.config.dias_desparasitacion??45)+' días')}${card('Bajas del año',suma(bajas.filter(x=>x.fecha.startsWith(D.mes)),x=>x.cantidad))}${card('Bajas totales',suma(bajas,x=>x.cantidad))}</div>
  ${form('Desparasitación',campo('Fecha','sf','date',D.hoy),'Registrar desparasitación','gd')}
  ${form('Baja de gallinas',campo('Fecha','bf','date',D.hoy)+sel('Corral','bc',D.corrales.map(c=>[c.corral,'Corral '+c.corral]))+campo('Cantidad','bn','number',1)+campo('Motivo','bm'),'Registrar baja','gb','Descuenta del corral. La tabla de aves se ajusta aparte.')}
- ${caja('Historial',tabla(['Fecha','Tipo','Corral','Cantidad','Nota'],[...D.salud].reverse().map(x=>[x.fecha,x.tipo,e(x.corral),e(x.cantidad),e(x.nota)])))}`},
+ ${caja('Historial',tabla(['Fecha','Tipo','Corral','Cantidad','Nota'],D.salud.filter(x=>x.fecha.startsWith(D.mes)).reverse().map(x=>[x.fecha,x.tipo,e(x.corral),e(x.cantidad),e(x.nota)])))}`},
 Datos(){if(!D.ampliado)return falta;
  return `${vistaLibre()}<div class="c form"><h2>1. Descarga la plantilla</h2><p>Tiene una hoja por tipo de dato, con una fila de ejemplo que debes reemplazar.</p><button id="plantilla">Descargar plantilla Excel</button></div>
  <div class="c form"><h2>2. Sube tu archivo</h2><p>La plantilla llena o tu propio Excel: si las columnas son distintas, te preguntaré qué es cada una.</p><input type="file" id="archivo" accept=".xlsx,.xls,.csv"><p><small>Primero verás un resumen; no se guarda nada hasta que confirmes.</small></p></div>
@@ -98,14 +95,14 @@ const F=n=>`fotos/${n}.jpg?v=17`;
 let reg={a:null,d:1,h:null,c:'',p:null};
 const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre'];
 function registro(){
- const anios=[...new Set([D.mes.slice(0,4),...D.meses.filter(m=>m.huevos!=null).map(m=>m.mes.slice(0,4))])].sort().reverse();
- const a=reg.a||D.mes.slice(0,4), d=reg.d, h=reg.h||(a==D.mes.slice(0,4)?+D.mes.slice(5):12), nums=D.corrales.map(c=>c.corral);
+ const anios=D.anios;
+ const a=D.mes, d=reg.d, h=reg.h||12, nums=D.corrales.map(c=>c.corral);
  const clave=(y,m)=>y+'-'+String(m).padStart(2,'0');
  const delMes=k=>D.prod.filter(x=>x.fecha.startsWith(k));
- const total=k=>{const l=delMes(k);return l.length?suma(l,x=>x.huevos):D.meses.find(m=>m.mes==k)?.huevos??'—'};
+ const total=k=>{const l=delMes(k);return l.length?suma(l,x=>x.huevos):D.meses_todos.find(m=>m.mes==k)?.huevos??'—'};
  const sel=(n,t,ops,v)=>`<label style="display:inline-block;margin:0 10px 10px 0"><small>${t}</small><br><select data-reg="${n}">${ops.map(([x,y])=>`<option value="${x}" ${x==v?'selected':''}>${y}</option>`).join('')}</select></label>`;
  const meses=MESES.map((n,i)=>[i+1,n]);
- let filtro=sel('a','Año',anios.map(x=>[x,x]),a)+sel('d','Desde',meses,d)+sel('h','Hasta',meses,h)+sel('c','Comparar con',[['','Ninguno'],...anios.filter(x=>x!=a).map(x=>[x,x])],reg.c==a?'':reg.c);
+ let filtro=sel('d','Desde',meses,d)+sel('h','Hasta',meses,h)+sel('c','Comparar con',[['','Ninguno'],...anios.filter(x=>x!=a).map(x=>[x,x])],reg.c==a?'':reg.c);
  const rango=Array.from({length:h-d+1},(_,i)=>d+i);
  if(reg.c&&reg.c!=a)return filtro+tabla(['Mes',a,reg.c,'Diferencia'],rango.map(m=>{const x=total(clave(a,m)),y=total(clave(reg.c,m));return[MESES[m-1],x,y,x=='—'||y=='—'?'—':x-y]}));
  if(d==h){ // un solo mes: día por día, de 12 en 12
@@ -119,8 +116,8 @@ let etapa='incubacion';
 const ETAPAS=[
  ['incubacion','Incubación','Los huevos que manda a incubar y cuántos pollitos regresan.','Pollitos nacidos ÷ huevos enviados','Envió 24 huevos y nacieron 18: 75 %.','80 % o más',['Antigüedad de los huevos al enviarlos','Huevos limpios, sin fisuras','Comparar un incubador con otro','Proporción de gallos por gallinas']],
  ['crianza','Crianza','Cuidar a los pollitos desde que llegan hasta que empiezan a poner.','Bajas en crianza ÷ pollitos nacidos','1 baja de 40 pollitos: 2,5 %.','5 % o menos',['Calor de los pollitos','Agua y alimento según la edad','Limpieza del corral']],
- ['postura','Postura','La etapa en que las gallinas ponen huevos.','Huevos ÷ gallinas al día (mes elegido)','12 huevos con 23 gallinas: 52 %.','',['Cantidad y calidad del alimento','Horas de luz','Edad de las gallinas','Salud y desparasitación']],
- ['recoleccion','Recolección','Recoger, revisar y guardar los huevos.','Huevos rotos o dañados ÷ huevos puestos (mes elegido)','2 rotos de 60: 3,3 %.','2 % o menos',['Recoger más veces al día','Cama suficiente en los nidos','Forma de almacenar']],
+ ['postura','Postura','La etapa en que las gallinas ponen huevos.','Huevos ÷ gallinas al día (año elegido)','12 huevos con 23 gallinas: 52 %.','',['Cantidad y calidad del alimento','Horas de luz','Edad de las gallinas','Salud y desparasitación']],
+ ['recoleccion','Recolección','Recoger, revisar y guardar los huevos.','Huevos rotos o dañados ÷ huevos puestos (año elegido)','2 rotos de 60: 3,3 %.','2 % o menos',['Recoger más veces al día','Cama suficiente en los nidos','Forma de almacenar']],
  ['venta','Venta y entrega','Desde que el cliente pide hasta que recibe.','Pedidos entregados a tiempo','8 de 10 a tiempo: 80 %.','90 % o más',['Acordar fecha de entrega','Separar el stock comprometido','Agrupar entregas por zona']],
  ['cuarentena','Cuarentena','Tener separadas las aves nuevas hasta ver que están sanas.','Aves que pasan sanas ÷ aves traídas','5 sanas de 6 traídas: 83 %.','100 %',['Separarlas 2 a 4 semanas','Revisar parásitos y respiración al llegar','Anotar de qué criadero vienen']],
  ['mejora','Mejora de la línea','Ver si las crías de las aves traídas rinden más que las anteriores.','Postura de las crías frente a las anteriores','Crías 60 % y anteriores 52 %: 8 puntos más.','Cada generación mejor',['Anotar padre y madre de cada lote','Comparar a la misma edad','Elegir reproductores por postura y peso']]];
@@ -129,7 +126,7 @@ const delMesM=()=>D.prod.filter(x=>x.fecha.startsWith(D.mes)&&x.fecha>='2027-01-
 const merma=l=>{const h=suma(l,x=>x.huevos);return h?suma(l,x=>x.rotos||0)/h:null};
 function medida(id){
  if(id=='recoleccion'){const l=delMesM(),r=merma(l);return{r,bien:r<=.02,barras:[...new Set(l.map(x=>x.fecha))].sort().map(f=>[f,Math.round((merma(l.filter(x=>x.fecha==f))||0)*100)])}}
- const inc=D.incubaciones||[],ing=D.ingresos||[],lleno=x=>x!=null&&x!=='';
+ const inc=(D.incubaciones||[]).filter(x=>x.enviado.startsWith(D.mes)),ing=(D.ingresos||[]).filter(x=>x.fecha.startsWith(D.mes)),lleno=x=>x!=null&&x!=='';
  const razon=(l,n,d)=>{const a=suma(l,x=>x[n]),b=suma(l,x=>x[d]);return b?a/b:null};
  if(id=='incubacion'){const l=inc.filter(x=>lleno(x.nacidos));const r=razon(l,'nacidos','huevos');return{r,bien:r>=.8,barras:l.slice(-12).map(x=>[x.enviado,Math.round(x.nacidos/x.huevos*100)])}}
  if(id=='crianza'){const l=inc.filter(x=>lleno(x.bajas)&&+x.nacidos>0);const r=razon(l,'bajas','nacidos');return{r,bien:r<=.05,barras:l.slice(-12).map(x=>[x.enviado,Math.round(x.bajas/x.nacidos*100)])}}
@@ -145,9 +142,9 @@ function rendimiento(){
  <div class="c"><img class="gr" src="fotos/r/${id}.jpg" alt=""><h2>${n}: ${pct(m.r)}</h2><p>${que}</p><p><strong>Indicador:</strong> ${ind}<br><small>Ejemplo: ${ej}</small><br><strong>Meta:</strong> ${meta}</p><p><strong>Qué revisar:</strong></p><ul>${rev.map(x=>'<li>'+x+'</li>').join('')}</ul>${m.barras.length?barras(m.barras):'<small>Todavía no hay datos para graficar.</small>'}</div>
  ${falta?'<div class="c al">Para anotar tandas e ingresos falta ejecutar <b>actualizacion.sql</b> en Supabase (una sola vez).</div>':
  form('Tanda a incubar',campo('Fecha de envío','ti_f','date',D.hoy)+campo('Huevos enviados','ti_h','number')+campo('Incubador','ti_i')+campo('Costo (S/)','ti_c','number'),'Guardar','gti','Nacidos y bajas se llenan después, en la tabla.')
- +caja('Tandas',tabla(['Enviado','Huevos','Incubador','Costo','Nacidos','Bajas en crianza'],D.incubaciones.slice().reverse().map(x=>[x.enviado,x.huevos,e(x.incubador),x.costo==null?'—':s(x.costo),num('inc','nacidos',x,x.huevos),num('inc','bajas',x,x.nacidos??0)])))
+ +caja('Tandas',tabla(['Enviado','Huevos','Incubador','Costo','Nacidos','Bajas en crianza'],D.incubaciones.filter(x=>x.enviado.startsWith(D.mes)||x.nacidos==null).reverse().map(x=>[x.enviado,x.huevos,e(x.incubador),x.costo==null?'—':s(x.costo),num('inc','nacidos',x,x.huevos),num('inc','bajas',x,x.nacidos??0)])))
  +form('Ingreso de aves',campo('Fecha de ingreso','ia_f','date',D.hoy)+campo('Raza','ia_r')+campo('Cantidad','ia_n','number')+campo('Criadero de origen','ia_o'),'Guardar','gia','Las sanas se anotan al terminar la cuarentena.')
- +caja('Ingresos',tabla(['Fecha','Raza','Cantidad','Origen','Pasan sanas'],D.ingresos.slice().reverse().map(x=>[x.fecha,e(x.raza),x.cantidad,e(x.origen),num('ing','sanas',x,x.cantidad)])))}`}
+ +caja('Ingresos',tabla(['Fecha','Raza','Cantidad','Origen','Pasan sanas'],D.ingresos.filter(x=>x.fecha.startsWith(D.mes)||x.sanas==null).reverse().map(x=>[x.fecha,e(x.raza),x.cantidad,e(x.origen),num('ing','sanas',x,x.cantidad)])))}`}
 const FOTOS={Rendimiento:F('rendimiento'),Inicio:F('inicio'),'Producción':F('produccion'),Caja:F('caja'),Gastos:F('gastos'),Ventas:F('ventas'),Finanzas:F('finanzas'),Proyecciones:F('proyecciones'),Inventario:F('inventario'),Salud:F('salud'),'Configuración':F('configuracion'),Datos:F('datos')};
 function portada(){const h=document.querySelector('.hero');let f=tab in FOTOS?FOTOS[tab]:FOTOS.Inicio;if(tab=='Proyecciones'&&matchMedia('(max-width:520px)').matches)f=F('proyecciones_cel');h.classList.toggle('foto',!!f);h.style.backgroundImage=f?`url(${f})`:''}
 function pintar(){sucio=false;portada();const rep=['Datos','Configuración'].includes(tab)||(!D.ampliado&&['Ventas','Finanzas','Proyecciones'].includes(tab))?'':'<div class="acc"><button class="s" id="xls">Descargar reporte (Excel)</button><button class="s" id="pdf">Imprimir / PDF</button></div>';
@@ -171,7 +168,7 @@ function flujo(){const corte=D.config.fecha_saldos||'0000-00-00',o={};
 
 function estados(){const c=D.config,S=D.saldo,imp=+c.impuesto;
  const er=f=>{const v=suma(D.ventas.filter(f),x=>x.monto),g=D.gastos.filter(f),cv=suma(g.filter(x=>x.categoria=='Costo de ventas'),x=>x.monto),op=suma(g,x=>x.monto)-cv,ai=v-cv-op;return{v,cv,ub:v-cv,op,ai,i:ai>0?ai*imp:0,n:ai>0?ai*(1-imp):ai,g}};
- const m=er(x=>x.fecha.startsWith(D.mes)),ac=er(x=>x.fecha<=D.mes+'-31');
+ const m=er(x=>x.fecha.startsWith(D.mes)),ac=er(x=>x.fecha<=D.mes+'-12-31');
  const fila=(t,k)=>[t,s(m[k]),s(ac[k])],cats=porGrupo(ac.g.filter(x=>x.categoria!='Costo de ventas'),x=>x.categoria||'Sin categoría',x=>x.monto);
  const ac_=S.caja+S.cxc+ +c.ini_inventario+ +c.ini_diferidos+ +c.ini_inversion,anc=c.ini_muebles-c.ini_depreciacion,act=ac_+anc;
  const pc=S.cxp+ +c.ini_ingresos_dif,pas=pc+ +c.ini_prestamo,pat=+c.ini_capital+S.resultados,dif=act-pas-pat;
