@@ -69,6 +69,7 @@ async function cargar() {
     dias: Object.entries(dias).sort(), huevos_mes: huevos(delMes), postura_mes: postura(delMes),
     huevos_hoy: huevos(deHoy), corrales_hoy: deHoy.length, postura_hoy: postura(deHoy),
     registro: Object.fromEntries(prod.map(f => [f.fecha + '|' + f.corral, f.huevos])),
+    rotos: Object.fromEntries(prod.map(f => [f.fecha + '|' + f.corral, f.rotos ?? 0])),
     costo_dia: costo, equilibrio: costo / precio, kg_dia: kgDia, kg_almacen: kg, dias_alimento: kg != null && kgDia ? kg / kgDia : null,
     desparasitar: desp ? sumaDias(desp, c.dias_desparasitacion ?? 45) : null,
     ventas, gastos, ventas_mes: total(ventas), gastos_mes: total(gastos), por_cobrar: pendiente(ventas), por_pagar: pendiente(gastos),
@@ -101,10 +102,12 @@ const porMeses = m => { const d = new Date(Date.parse(hoyLocal()) - Math.ceil(nu
 const ACCION = {
   gh: () => {
     const l = D.corrales.filter(c => val('c' + c.corral) !== '');
+    if (D.corrales.some(c => val('c' + c.corral) === '' && +val('r' + c.corral) > 0)) return alert('Anota también cuántos huevos puso ese corral.');
     if (!l.length) return alert('Anota al menos un corral.');
+    if (l.some(c => +val('r' + c.corral) > +val('c' + c.corral))) return alert('Los huevos rotos o dañados no pueden ser más que los huevos puestos.');
     if (l.some(c => +val('c' + c.corral) > c.gallinas) && !confirm('Hay más huevos que gallinas en un corral. ¿Es correcto?')) return;
     guardar(async () => { const u = await uid(); fechaOk(dia);
-      ok(await sb.from('produccion').upsert(l.map(c => ({ user_id: u, fecha: dia, corral: +c.corral, gallinas: c.gallinas, huevos: num(val('c' + c.corral)) })), { onConflict: 'user_id,fecha,corral' })) }, dia);
+      ok(await sb.from('produccion').upsert(l.map(c => ({ user_id: u, fecha: dia, corral: +c.corral, gallinas: c.gallinas, huevos: num(val('c' + c.corral)), rotos: val('r' + c.corral) === '' ? 0 : num(val('r' + c.corral)) })), { onConflict: 'user_id,fecha,corral' })) }, dia);
   },
   gm: () => guardar(() => insertar('movimientos', { tipo: val('mt'), fecha: fechaOk(val('mf')), concepto: texto(val('mc'), 'concepto'), monto: num(val('mm'), 0.01), pago: val('mp'),
     ...(D.ampliado && val('mt') === 'gasto' ? { categoria: val('mg') } : {}) }), val('mf')),

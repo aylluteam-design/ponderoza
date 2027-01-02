@@ -33,8 +33,8 @@ Inicio(){const a=[];
 'Producción'(){const meta=D.config.meta_postura??.35,nums=D.corrales.map(c=>c.corral);
  const sem=f=>[0,0,0,0,0].map((_,i)=>suma(f.filter(x=>Math.min(4,Math.floor((+x.fecha.slice(8)-1)/7))==i),x=>x.huevos));
  const act=sem(D.prod.filter(x=>x.fecha.startsWith(D.mes))),ant=sem(D.prod.filter(x=>x.fecha.startsWith(D.mes_ant)));
- return `<div class="r">${card('Huevos del mes',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
- ${form('Anotar huevos',campo('Fecha','dia','date',dia),'Guardar','gh','Deja vacío lo que no anotes; 0 significa que no puso.').replace('</div><button',D.corrales.map(c=>campo(`Corral ${c.corral} (${c.gallinas} gall.)`,'c'+c.corral,'number',D.registro[dia+'|'+c.corral]??'')).join('')+'</div><button')}
+ return `<div class="r">${card('Huevos del mes',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Merma del mes',pct(merma(delMesM())),suma(delMesM(),x=>x.rotos||0)+' rotos o dañados')}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
+ ${form('Anotar huevos',campo('Fecha','dia','date',dia),'Guardar','gh','Deja vacío lo que no anotes; 0 significa que no puso. Los rotos o dañados van incluidos en los huevos puestos.').replace('</div><button',D.corrales.map(c=>campo(`Corral ${c.corral} (${c.gallinas} gall.)`,'c'+c.corral,'number',D.registro[dia+'|'+c.corral]??'')+campo(`C${c.corral}: rotos o dañados`,'r'+c.corral,'number',D.rotos[dia+'|'+c.corral]||'')).join('')+'</div><button')}
  ${caja('Huevos por día',barras(D.dias))}
  ${caja('Rendimiento por corral',tabla(['Corral','Gallinas','Huevos','Prom. diario','Postura','Cumple meta'],D.corrales.map(c=>[c.corral,c.gallinas,c.huevos,c.dias?(c.huevos/c.dias).toFixed(2):'—',pct(c.postura),c.postura==null?'—':c.postura>=meta?'✅':'⚠️'])))}
  ${caja('Semanas: este mes vs. el anterior',tabla(['Semana','Mes anterior','Este mes','Diferencia'],['1','2','3','4','Resto'].map((n,i)=>D.prod.some(x=>x.fecha.startsWith(D.mes_ant))?[n,ant[i],act[i],act[i]-ant[i]]:[n,'—',act[i],'—'])))}
@@ -120,11 +120,15 @@ const ETAPAS=[
  ['incubacion','Incubación','Los huevos que manda a incubar y cuántos pollitos regresan.','Pollitos nacidos ÷ huevos enviados','Envió 24 huevos y nacieron 18: 75 %.','80 % o más',['Antigüedad de los huevos al enviarlos','Huevos limpios, sin fisuras','Comparar un incubador con otro','Proporción de gallos por gallinas']],
  ['crianza','Crianza','Cuidar a los pollitos desde que llegan hasta que empiezan a poner.','Bajas en crianza ÷ pollitos nacidos','1 baja de 40 pollitos: 2,5 %.','5 % o menos',['Calor de los pollitos','Agua y alimento según la edad','Limpieza del corral']],
  ['postura','Postura','La etapa en que las gallinas ponen huevos.','Huevos ÷ gallinas al día (mes elegido)','12 huevos con 23 gallinas: 52 %.','',['Cantidad y calidad del alimento','Horas de luz','Edad de las gallinas','Salud y desparasitación']],
- ['recoleccion','Recolección','Recoger, revisar y guardar los huevos.','Huevos rotos ÷ recogidos','2 rotos de 60: 3,3 %.','2 % o menos',['Recoger más veces al día','Cama suficiente en los nidos','Forma de almacenar']],
+ ['recoleccion','Recolección','Recoger, revisar y guardar los huevos.','Huevos rotos o dañados ÷ huevos puestos (mes elegido)','2 rotos de 60: 3,3 %.','2 % o menos',['Recoger más veces al día','Cama suficiente en los nidos','Forma de almacenar']],
  ['venta','Venta y entrega','Desde que el cliente pide hasta que recibe.','Pedidos entregados a tiempo','8 de 10 a tiempo: 80 %.','90 % o más',['Acordar fecha de entrega','Separar el stock comprometido','Agrupar entregas por zona']],
  ['cuarentena','Cuarentena','Tener separadas las aves nuevas hasta ver que están sanas.','Aves que pasan sanas ÷ aves traídas','5 sanas de 6 traídas: 83 %.','100 %',['Separarlas 2 a 4 semanas','Revisar parásitos y respiración al llegar','Anotar de qué criadero vienen']],
  ['mejora','Mejora de la línea','Ver si las crías de las aves traídas rinden más que las anteriores.','Postura de las crías frente a las anteriores','Crías 60 % y anteriores 52 %: 8 puntos más.','Cada generación mejor',['Anotar padre y madre de cada lote','Comparar a la misma edad','Elegir reproductores por postura y peso']]];
+// La merma se anota desde 2027; antes no hay dato
+const delMesM=()=>D.prod.filter(x=>x.fecha.startsWith(D.mes)&&x.fecha>='2027-01-01');
+const merma=l=>{const h=suma(l,x=>x.huevos);return h?suma(l,x=>x.rotos||0)/h:null};
 function medida(id){
+ if(id=='recoleccion'){const l=delMesM(),r=merma(l);return{r,bien:r<=.02,barras:[...new Set(l.map(x=>x.fecha))].sort().map(f=>[f,Math.round((merma(l.filter(x=>x.fecha==f))||0)*100)])}}
  const inc=D.incubaciones||[],ing=D.ingresos||[],lleno=x=>x!=null&&x!=='';
  const razon=(l,n,d)=>{const a=suma(l,x=>x[n]),b=suma(l,x=>x[d]);return b?a/b:null};
  if(id=='incubacion'){const l=inc.filter(x=>lleno(x.nacidos));const r=razon(l,'nacidos','huevos');return{r,bien:r>=.8,barras:l.slice(-12).map(x=>[x.enviado,Math.round(x.nacidos/x.huevos*100)])}}
