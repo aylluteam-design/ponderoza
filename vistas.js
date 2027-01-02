@@ -31,7 +31,7 @@ Inicio(){const a=[];
  return `<div class="r">${card('Gallinas activas',D.gallinas)}${card('Huevos hoy',D.huevos_hoy,pct(D.postura_hoy)+' de postura')}${card('Huevos del año',D.huevos_mes,pct(D.postura_mes)+' de postura')}${card('Equilibrio (solo alimento)',r2(D.equilibrio),'huevos por día · '+s(D.costo_dia)+' diarios')}${card('Alimento',D.dias_alimento==null?'—':D.dias_alimento.toFixed(0)+' días',D.kg_almacen==null?'anótalo en Inventario':D.kg_almacen.toFixed(1)+' kg estimados')}${card('Resultado del año',s(D.ventas_mes-D.gastos_mes),'ventas menos gastos')}</div>
  ${a.length?'<div class="c al">'+a.join('<br>')+'</div>':''}${caja('Huevos por día',barras(D.dias))}${caja('Ventas por mes',barras(D.meses.map(m=>[m.mes,m.ventas]),s))}`},
 'Producción'(){const meta=D.config.meta_postura??.35,nums=D.corrales.map(c=>c.corral);
- return `<div class="r">${card('Huevos del año',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Merma del año',pct(merma(delMesM())),suma(delMesM(),x=>x.rotos||0)+' rotos o dañados')}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
+ return `${tarjetaMes()}<div class="r">${card('Huevos del año',D.huevos_mes)}${card('Promedio por día',D.dias.length?(D.huevos_mes/D.dias.length).toFixed(1):'—')}${card('Postura',pct(D.postura_mes),'meta '+pct(meta))}${card('Merma del año',pct(merma(delMesM())),suma(delMesM(),x=>x.rotos||0)+' rotos o dañados')}${card('Mejor corral',D.mejor?'Corral '+D.mejor.corral:'—',D.mejor?pct(D.mejor.postura):'')}</div>
  ${form('Anotar huevos',campo('Fecha','dia','date',dia),'Guardar','gh','Deja vacío lo que no anotes; 0 significa que no puso. Los rotos o dañados van incluidos en los huevos puestos.').replace('</div><button',D.corrales.map(c=>campo(`Corral ${c.corral} (${c.gallinas} gall.)`,'c'+c.corral,'number',D.registro[dia+'|'+c.corral]??'')+campo(`C${c.corral}: rotos o dañados`,'r'+c.corral,'number',D.rotos[dia+'|'+c.corral]||'')).join('')+'</div><button')}
  ${caja('Huevos por día',barras(D.dias))}
  ${caja('Rendimiento por corral',tabla(['Corral','Gallinas','Huevos','Prom. diario','Postura','Cumple meta'],D.corrales.map(c=>[c.corral,c.gallinas,c.huevos,c.dias?(c.huevos/c.dias).toFixed(2):'—',pct(c.postura),c.postura==null?'—':c.postura>=meta?'✅':'⚠️'])))}
@@ -121,6 +121,14 @@ const ETAPAS=[
  ['venta','Venta y entrega','Desde que el cliente pide hasta que recibe.','Pedidos entregados a tiempo','8 de 10 a tiempo: 80 %.','90 % o más',['Acordar fecha de entrega','Separar el stock comprometido','Agrupar entregas por zona']],
  ['cuarentena','Cuarentena','Tener separadas las aves nuevas hasta ver que están sanas.','Aves que pasan sanas ÷ aves traídas','5 sanas de 6 traídas: 83 %.','100 %',['Separarlas 2 a 4 semanas','Revisar parásitos y respiración al llegar','Anotar de qué criadero vienen']],
  ['mejora','Mejora de la línea','Ver si las crías de las aves traídas rinden más que las anteriores.','Postura de las crías frente a las anteriores','Crías 60 % y anteriores 52 %: 8 puntos más.','Cada generación mejor',['Anotar padre y madre de cada lote','Comparar a la misma edad','Elegir reproductores por postura y peso']]];
+// Tarjeta del mes en curso: huevos por dia frente al mes anterior. Los dias sin anotar cuentan como cero.
+function tarjetaMes(){
+ if(D.mes!=D.hoy.slice(0,4))return'';
+ const m=D.hoy.slice(0,7),ant=new Date(Date.parse(m+'-01')-864e5).toISOString().slice(0,10),dias=+D.hoy.slice(8);
+ const del=k=>D.meses_todos.find(x=>x.mes==k)?.huevos,hoy=del(m)??0,previo=del(ant.slice(0,7)),prom=hoy/dias;
+ const nombre=i=>MESES[i-1].toLowerCase(),r=previo?prom/(previo/+ant.slice(8)):null;
+ const estado=r==null?'⚪ Sin mes anterior para comparar':r>1.05?'🟢 Va superando a '+nombre(+ant.slice(5,7)):r>=.95?'🟡 Se mantiene igual que '+nombre(+ant.slice(5,7)):'🔴 Va por debajo de '+nombre(+ant.slice(5,7));
+ return `<div class="c"><span>${MESES[+m.slice(5)-1]}</span><b>${hoy} huevos</b><div>${prom.toFixed(1)} al día · meta ${(D.gallinas*(D.config.meta_postura??.35)).toFixed(1)}</div><div>${estado}</div></div>`}
 // La merma se anota desde 2027; antes no hay dato
 const delMesM=()=>D.prod.filter(x=>x.fecha.startsWith(D.mes)&&x.fecha>='2027-01-01');
 const merma=l=>{const h=suma(l,x=>x.huevos);return h?suma(l,x=>x.rotos||0)/h:null};
